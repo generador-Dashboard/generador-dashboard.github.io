@@ -1,0 +1,1463 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Generador RELIX</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<style>
+  /* Layout: una columna angosta de tarjetas (subir → generando → listo), cabecera con los colores del Excel */
+  :root {
+    --deep: #153A4A; --teal: #1F6E80; --soft: #E8F1F4; --line: #CDDBE1;
+    --green: #278C5C; --red: #CD4034; --gray: #5E6E76; --txt: #283036; --bg: #F3F7F8;
+    --card: #FFFFFF; --drop: #FBFDFD; --on-deep: #FFFFFF; --sub: #B9D3DC;
+    --ok-bg: #EAF5EF; --ok-line: #C3E2D1; --err-bg: #FBECEA; --err-line: #F0C7C2; --disabled: #A9BEC6;
+    --font: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
+  }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+    --deep: #0F2C38; --teal: #3A93A6; --soft: #1C2E35; --line: #30464F;
+    --green: #4FB884; --red: #E26A5E; --gray: #9AAAB1; --txt: #E3ECEF; --bg: #111A1E;
+    --card: #172328; --drop: #15232A; --on-deep: #FFFFFF; --sub: #9FC2CE;
+    --ok-bg: #16302A; --ok-line: #2A5A47; --err-bg: #3A1F1C; --err-line: #6B3530; --disabled: #3B5058; color-scheme: dark } }
+  :root[data-theme="dark"] {
+    --deep: #0F2C38; --teal: #3A93A6; --soft: #1C2E35; --line: #30464F;
+    --green: #4FB884; --red: #E26A5E; --gray: #9AAAB1; --txt: #E3ECEF; --bg: #111A1E;
+    --card: #172328; --drop: #15232A; --on-deep: #FFFFFF; --sub: #9FC2CE;
+    --ok-bg: #16302A; --ok-line: #2A5A47; --err-bg: #3A1F1C; --err-line: #6B3530; --disabled: #3B5058; color-scheme: dark }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: var(--font); color: var(--txt); background: var(--bg); }
+  header { background: var(--deep); color: var(--on-deep); padding-block: 22px 18px; border-bottom: 4px solid var(--teal); }
+  .wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+  header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: .2px; text-wrap: balance; }
+  header p { margin: 4px 0 0; color: var(--sub); font-size: 14px; }
+  main { padding-block: 28px 40px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 10px; padding: 24px; margin-bottom: 18px; }
+  .card h2 { margin: 0 0 4px; font-size: 16px; color: var(--txt); }
+  .muted { color: var(--gray); font-size: 13px; }
+  #drop { border: 2px dashed var(--line); border-radius: 10px; padding: 34px 20px; text-align: center; cursor: pointer; transition: .15s; background: var(--drop); margin-top: 14px; }
+  #drop:hover, #drop.over, #drop:focus-visible { border-color: var(--teal); background: var(--soft); outline: none; }
+  #drop .big { font-size: 15px; font-weight: 600; color: var(--txt); }
+  #drop .icon { width: 44px; height: 44px; margin: 0 auto 10px; border-radius: 50%; background: var(--soft); display: grid; place-items: center; color: var(--teal); }
+  #file { display: none; }
+  .chip { display: none; align-items: center; gap: 10px; margin-top: 14px; padding: 10px 14px; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); font-size: 14px; flex-wrap: wrap; }
+  .chip b { color: var(--txt); word-break: break-all; min-width: 0; }
+  .chip button { margin-left: auto; border: 0; background: none; color: var(--gray); cursor: pointer; font-size: 13px; text-decoration: underline; }
+  .btn { display: inline-block; border: 0; border-radius: 8px; padding: 11px 22px; font: 600 14px var(--font); cursor: pointer; text-decoration: none; }
+  .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .btn-main { background: var(--teal); color: #fff; }
+  .btn-main:hover { filter: brightness(.9); }
+  .btn-main:disabled { background: var(--disabled); cursor: default; filter: none; }
+  .btn-sec { background: var(--card); color: var(--txt); border: 1px solid var(--line); }
+  .btn-sec:hover { background: var(--soft); }
+  .actions { margin-top: 18px; display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+  .bar { height: 8px; background: var(--soft); border-radius: 6px; overflow: hidden; margin: 14px 0 6px; }
+  .bar div { height: 100%; width: 0; background: var(--teal); transition: width .3s; }
+  .steps { list-style: none; padding: 0; margin: 14px 0 0; font-size: 14px; }
+  .steps li { padding: 5px 0 5px 28px; position: relative; color: var(--gray); }
+  .steps li::before { content: ""; position: absolute; left: 4px; top: 9px; width: 12px; height: 12px; border-radius: 50%; border: 2px solid var(--line); }
+  .steps li.done { color: var(--txt); }
+  .steps li.done::before { border-color: var(--green); background: var(--green); }
+  .steps li.now { color: var(--txt); font-weight: 600; }
+  .steps li.now::before { border-color: var(--teal); border-top-color: transparent; animation: spin .8s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .steps li.now::before { animation: none; } .bar div { transition: none; } }
+  .ok-title { color: var(--green); }
+  .err-title { color: var(--red); }
+  .msg { margin-top: 10px; padding: 12px 14px; border-radius: 8px; font-size: 14px; line-height: 1.45; }
+  .msg.err { background: var(--err-bg); border: 1px solid var(--err-line); }
+  .msg.ok { background: var(--ok-bg); border: 1px solid var(--ok-line); }
+  .note { margin-top: 12px; font-size: 13px; color: var(--red); }
+  .hidden { display: none !important; }
+  .req { margin: 10px 0 0; padding-left: 18px; font-size: 13px; color: var(--gray); line-height: 1.6; }
+  footer { text-align: center; font-size: 12px; color: var(--gray); padding-bottom: 30px; }
+  .head-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+  .home-link { border: 1px solid rgba(255,255,255,.35); background: transparent; color: var(--on-deep); border-radius: 8px; padding: 8px 14px; font: 600 13px var(--font); cursor: pointer; }
+  .home-link:hover, .home-link:focus-visible { background: rgba(255,255,255,.12); outline: none; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
+  .tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 12px; padding: 26px 24px; cursor: pointer; font-family: var(--font); transition: border-color .15s, transform .15s; min-width: 0; }
+  .tile:hover, .tile:focus-visible { border-color: var(--teal); outline: none; transform: translateY(-1px); }
+  .tile-icon { width: 46px; height: 46px; border-radius: 10px; background: var(--soft); color: var(--teal); display: grid; place-items: center; margin-bottom: 6px; }
+  .tile-title { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .tile-text { font-size: 14px; color: var(--gray); line-height: 1.45; }
+  .count { font-size: 12px; font-weight: 600; background: var(--teal); color: #fff; border-radius: 999px; padding: 1px 8px; }
+  .count:empty { display: none; }
+  .saved-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
+  .saved-head > div { min-width: 0; flex: 1 1 280px; }
+  .saved-list { list-style: none; padding: 0; margin: 18px 0 0; display: grid; gap: 10px; }
+  .saved-item { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .saved-info { min-width: 0; flex: 1 1 300px; display: grid; gap: 3px; }
+  .saved-top { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; font-size: 15px; }
+  .week { font-size: 12px; font-weight: 700; letter-spacing: .4px; background: var(--soft); color: var(--teal); border-radius: 6px; padding: 2px 8px; font-variant-numeric: tabular-nums; }
+  .fname { font-size: 13px; color: var(--txt); word-break: break-all; }
+  .saved-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+  .saved-actions .btn { padding: 8px 16px; font-size: 13px; }
+  .btn-danger { background: var(--red); color: #fff; }
+  .confirm { font-size: 13px; font-weight: 600; color: var(--red); }
+  .empty { margin-top: 18px; padding: 22px; border: 1px dashed var(--line); border-radius: 10px; display: grid; gap: 4px; text-align: center; }
+</style>
+</head>
+<body>
+<header><div class="wrap head-row">
+  <div>
+    <h1>Desviaciones operacionales por día</h1>
+    <p>Control diario de cuadrillas RELIX · columnas L a Q</p>
+  </div>
+  <button class="home-link hidden" id="toHome" type="button">← Inicio</button>
+</div></header>
+
+<main class="wrap">
+  <!-- INICIO -->
+  <section id="viewHome">
+    <div class="tiles">
+      <button class="tile" id="tileNew" type="button">
+        <span class="tile-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15h6"/></svg></span>
+        <span class="tile-title">Crear Excel</span>
+        <span class="tile-text">Sube el control diario de cuadrillas y genera el análisis por día y el resumen semanal.</span>
+      </button>
+      <button class="tile" id="tileSaved" type="button">
+        <span class="tile-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+        <span class="tile-title">Excels guardados <span class="count" id="savedCount"></span></span>
+        <span class="tile-text" id="savedHint">Los análisis que has generado en este navegador, para descargarlos de nuevo.</span>
+      </button>
+    </div>
+  </section>
+
+  <!-- CREAR -->
+  <section id="viewNew" class="hidden">
+    <section class="card" id="cardUpload">
+      <h2>1 · Sube el Excel de control diario</h2>
+      <div class="muted">La página arma el análisis por día y el resumen semanal, con tablas y gráficos.</div>
+      <div id="drop" tabindex="0">
+        <div class="icon"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4M7 9l5-5 5 5"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
+        <div class="big">Arrastra el archivo aquí</div>
+        <div class="muted">o haz clic para buscarlo (.xlsx o .xlsm)</div>
+      </div>
+      <input type="file" id="file" accept=".xlsx,.xlsm">
+      <div class="chip" id="chip"><span>📄</span><b id="chipName"></b><span class="muted" id="chipSize"></span><button id="chipX" type="button">Quitar</button></div>
+      <ul class="req">
+        <li>Debe tener una hoja llamada <b>Hoja1</b>, con encabezados en la fila 5 y datos desde la fila 6.</li>
+        <li>Fechas en la columna B y horas en E a I (como la planilla RELIX).</li>
+      </ul>
+      <div class="note hidden" id="pickErr" role="alert"></div>
+      <div class="actions"><button class="btn btn-main" id="go" type="button" disabled>Generar análisis</button></div>
+    </section>
+
+    <section class="card hidden" id="cardWork">
+      <h2>2 · Generando el análisis</h2>
+      <div class="muted" id="workFile"></div>
+      <div class="bar"><div id="barFill"></div></div>
+      <ul class="steps" id="steps"></ul>
+    </section>
+
+    <section class="card hidden" id="cardDone">
+      <h2 class="ok-title">✔ Análisis listo</h2>
+      <div class="msg ok" id="doneMsg"></div>
+      <div class="note hidden" id="dlNote" role="status"></div>
+      <div class="actions">
+        <button class="btn btn-main" id="dl" type="button">Descargar Excel</button>
+        <button class="btn btn-sec" id="goSaved" type="button">Ver Excels guardados</button>
+        <button class="btn btn-sec" id="again" type="button">Generar otro</button>
+      </div>
+    </section>
+
+    <section class="card hidden" id="cardErr">
+      <h2 class="err-title">✖ No se pudo generar</h2>
+      <div class="msg err" id="errMsg"></div>
+      <div class="actions"><button class="btn btn-main" id="retry" type="button">Probar con otro archivo</button></div>
+    </section>
+  </section>
+
+  <!-- GUARDADOS -->
+  <section id="viewSaved" class="hidden">
+    <section class="card">
+      <div class="saved-head">
+        <div>
+          <h2>Excels guardados</h2>
+          <div class="muted">Se guardan solo en este navegador y en este computador. Si borras los datos del navegador, se pierden.</div>
+        </div>
+        <button class="btn btn-main" id="savedNew" type="button">Crear Excel</button>
+      </div>
+      <div class="note hidden" id="savedNote" role="status"></div>
+      <div id="savedEmpty" class="empty hidden">
+        <b>Todavía no hay Excels guardados.</b>
+        <span class="muted">Cada análisis que generes con «Crear Excel» aparecerá aquí automáticamente.</span>
+      </div>
+      <ul class="saved-list" id="savedList"></ul>
+    </section>
+  </section>
+</main>
+
+<footer>Todo se procesa en este navegador: el archivo no se sube a ningún servidor.</footer>
+
+<script>
+/* ZIP mínimo (lectura y escritura) usando las APIs nativas del navegador. Sin librerías externas. */
+(function (R) {
+  const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xEDB88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+  function crc32(u8) { let c = 0xFFFFFFFF; for (let i = 0; i < u8.length; i++) c = CRC[(c ^ u8[i]) & 255] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; }
+  async function pipe(u8, stream) { const s = new Blob([u8]).stream().pipeThrough(stream); return new Uint8Array(await new Response(s).arrayBuffer()); }
+  const inflate = u8 => pipe(u8, new DecompressionStream('deflate-raw'));
+  const deflate = u8 => pipe(u8, new CompressionStream('deflate-raw'));
+
+  async function readZip(buf) {
+    const u8 = new Uint8Array(buf), dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength);
+    let e = -1;
+    for (let i = u8.length - 22; i >= Math.max(0, u8.length - 65557); i--) { if (dv.getUint32(i, true) === 0x06054b50) { e = i; break; } }
+    if (e < 0) throw new Error('NOZIP');
+    const n = dv.getUint16(e + 10, true); let p = dv.getUint32(e + 16, true);
+    const entries = new Map(); const td = new TextDecoder();
+    for (let k = 0; k < n; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) throw new Error('NOZIP');
+      const method = dv.getUint16(p + 10, true), csize = dv.getUint32(p + 20, true);
+      const nl = dv.getUint16(p + 28, true), xl = dv.getUint16(p + 30, true), cl = dv.getUint16(p + 32, true), lho = dv.getUint32(p + 42, true);
+      const name = td.decode(u8.subarray(p + 46, p + 46 + nl));
+      const ds = lho + 30 + dv.getUint16(lho + 26, true) + dv.getUint16(lho + 28, true);
+      entries.set(name, { method, raw: u8.subarray(ds, ds + csize) });
+      p += 46 + nl + xl + cl;
+    }
+    return {
+      names: [...entries.keys()],
+      has: name => entries.has(name),
+      async get(name) {
+        const f = entries.get(name); if (!f) return null;
+        if (f.method === 0) return f.raw;
+        if (f.method === 8) return inflate(f.raw);
+        throw new Error('ZIPMETHOD');
+      }
+    };
+  }
+
+  async function writeZip(files, mime) {
+    const te = new TextEncoder(); const parts = []; const cent = []; let off = 0;
+    for (const f of files) {
+      const data = typeof f.data === 'string' ? te.encode(f.data) : f.data;
+      const nm = te.encode(f.name); const crc = crc32(data); const comp = await deflate(data);
+      const lh = new Uint8Array(30 + nm.length); const v = new DataView(lh.buffer);
+      v.setUint32(0, 0x04034b50, true); v.setUint16(4, 20, true); v.setUint16(6, 0x0800, true); v.setUint16(8, 8, true);
+      v.setUint16(10, 0, true); v.setUint16(12, 0x21, true); v.setUint32(14, crc, true); v.setUint32(18, comp.length, true);
+      v.setUint32(22, data.length, true); v.setUint16(26, nm.length, true); v.setUint16(28, 0, true); lh.set(nm, 30);
+      parts.push(lh, comp);
+      const ch = new Uint8Array(46 + nm.length); const c = new DataView(ch.buffer);
+      c.setUint32(0, 0x02014b50, true); c.setUint16(4, 20, true); c.setUint16(6, 20, true); c.setUint16(8, 0x0800, true);
+      c.setUint16(10, 8, true); c.setUint16(12, 0, true); c.setUint16(14, 0x21, true); c.setUint32(16, crc, true);
+      c.setUint32(20, comp.length, true); c.setUint32(24, data.length, true); c.setUint16(28, nm.length, true); c.setUint32(42, off, true); ch.set(nm, 46);
+      cent.push(ch); off += lh.length + comp.length;
+    }
+    const csz = cent.reduce((a, b) => a + b.length, 0);
+    const e = new Uint8Array(22); const ev = new DataView(e.buffer);
+    ev.setUint32(0, 0x06054b50, true); ev.setUint16(8, files.length, true); ev.setUint16(10, files.length, true); ev.setUint32(12, csz, true); ev.setUint32(16, off, true);
+    return new Blob([...parts, ...cent, e], { type: mime || 'application/octet-stream' });
+  }
+
+  R.zip = { readZip, writeZip, crc32 };
+})(window.RELIX = window.RELIX || {});
+
+</script>
+<script>
+/* Tema de Office (el mismo que usa Excel por defecto) */
+(function (R) { R.THEME_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<a:theme xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" name="Tema de Office"><a:themeElements><a:clrScheme name="Office"><a:dk1><a:sysClr val="windowText" lastClr="000000"/></a:dk1><a:lt1><a:sysClr val="window" lastClr="FFFFFF"/></a:lt1><a:dk2><a:srgbClr val="0E2841"/></a:dk2><a:lt2><a:srgbClr val="E8E8E8"/></a:lt2><a:accent1><a:srgbClr val="156082"/></a:accent1><a:accent2><a:srgbClr val="E97132"/></a:accent2><a:accent3><a:srgbClr val="196B24"/></a:accent3><a:accent4><a:srgbClr val="0F9ED5"/></a:accent4><a:accent5><a:srgbClr val="A02B93"/></a:accent5><a:accent6><a:srgbClr val="4EA72E"/></a:accent6><a:hlink><a:srgbClr val="467886"/></a:hlink><a:folHlink><a:srgbClr val="96607D"/></a:folHlink></a:clrScheme><a:fontScheme name="Office"><a:majorFont><a:latin typeface="Aptos Display" panose="02110004020202020204"/><a:ea typeface=""/><a:cs typeface=""/><a:font script="Jpan" typeface="游ゴシック Light"/><a:font script="Hang" typeface="맑은 고딕"/><a:font script="Hans" typeface="等线 Light"/><a:font script="Hant" typeface="新細明體"/><a:font script="Arab" typeface="Times New Roman"/><a:font script="Hebr" typeface="Times New Roman"/><a:font script="Thai" typeface="Tahoma"/><a:font script="Ethi" typeface="Nyala"/><a:font script="Beng" typeface="Vrinda"/><a:font script="Gujr" typeface="Shruti"/><a:font script="Khmr" typeface="MoolBoran"/><a:font script="Knda" typeface="Tunga"/><a:font script="Guru" typeface="Raavi"/><a:font script="Cans" typeface="Euphemia"/><a:font script="Cher" typeface="Plantagenet Cherokee"/><a:font script="Yiii" typeface="Microsoft Yi Baiti"/><a:font script="Tibt" typeface="Microsoft Himalaya"/><a:font script="Thaa" typeface="MV Boli"/><a:font script="Deva" typeface="Mangal"/><a:font script="Telu" typeface="Gautami"/><a:font script="Taml" typeface="Latha"/><a:font script="Syrc" typeface="Estrangelo Edessa"/><a:font script="Orya" typeface="Kalinga"/><a:font script="Mlym" typeface="Kartika"/><a:font script="Laoo" typeface="DokChampa"/><a:font script="Sinh" typeface="Iskoola Pota"/><a:font script="Mong" typeface="Mongolian Baiti"/><a:font script="Viet" typeface="Times New Roman"/><a:font script="Uigh" typeface="Microsoft Uighur"/><a:font script="Geor" typeface="Sylfaen"/><a:font script="Armn" typeface="Arial"/><a:font script="Bugi" typeface="Leelawadee UI"/><a:font script="Bopo" typeface="Microsoft JhengHei"/><a:font script="Java" typeface="Javanese Text"/><a:font script="Lisu" typeface="Segoe UI"/><a:font script="Mymr" typeface="Myanmar Text"/><a:font script="Nkoo" typeface="Ebrima"/><a:font script="Olck" typeface="Nirmala UI"/><a:font script="Osma" typeface="Ebrima"/><a:font script="Phag" typeface="Phagspa"/><a:font script="Syrn" typeface="Estrangelo Edessa"/><a:font script="Syrj" typeface="Estrangelo Edessa"/><a:font script="Syre" typeface="Estrangelo Edessa"/><a:font script="Sora" typeface="Nirmala UI"/><a:font script="Tale" typeface="Microsoft Tai Le"/><a:font script="Talu" typeface="Microsoft New Tai Lue"/><a:font script="Tfng" typeface="Ebrima"/></a:majorFont><a:minorFont><a:latin typeface="Aptos Narrow" panose="02110004020202020204"/><a:ea typeface=""/><a:cs typeface=""/><a:font script="Jpan" typeface="游ゴシック"/><a:font script="Hang" typeface="맑은 고딕"/><a:font script="Hans" typeface="等线"/><a:font script="Hant" typeface="新細明體"/><a:font script="Arab" typeface="Arial"/><a:font script="Hebr" typeface="Arial"/><a:font script="Thai" typeface="Tahoma"/><a:font script="Ethi" typeface="Nyala"/><a:font script="Beng" typeface="Vrinda"/><a:font script="Gujr" typeface="Shruti"/><a:font script="Khmr" typeface="DaunPenh"/><a:font script="Knda" typeface="Tunga"/><a:font script="Guru" typeface="Raavi"/><a:font script="Cans" typeface="Euphemia"/><a:font script="Cher" typeface="Plantagenet Cherokee"/><a:font script="Yiii" typeface="Microsoft Yi Baiti"/><a:font script="Tibt" typeface="Microsoft Himalaya"/><a:font script="Thaa" typeface="MV Boli"/><a:font script="Deva" typeface="Mangal"/><a:font script="Telu" typeface="Gautami"/><a:font script="Taml" typeface="Latha"/><a:font script="Syrc" typeface="Estrangelo Edessa"/><a:font script="Orya" typeface="Kalinga"/><a:font script="Mlym" typeface="Kartika"/><a:font script="Laoo" typeface="DokChampa"/><a:font script="Sinh" typeface="Iskoola Pota"/><a:font script="Mong" typeface="Mongolian Baiti"/><a:font script="Viet" typeface="Arial"/><a:font script="Uigh" typeface="Microsoft Uighur"/><a:font script="Geor" typeface="Sylfaen"/><a:font script="Armn" typeface="Arial"/><a:font script="Bugi" typeface="Leelawadee UI"/><a:font script="Bopo" typeface="Microsoft JhengHei"/><a:font script="Java" typeface="Javanese Text"/><a:font script="Lisu" typeface="Segoe UI"/><a:font script="Mymr" typeface="Myanmar Text"/><a:font script="Nkoo" typeface="Ebrima"/><a:font script="Olck" typeface="Nirmala UI"/><a:font script="Osma" typeface="Ebrima"/><a:font script="Phag" typeface="Phagspa"/><a:font script="Syrn" typeface="Estrangelo Edessa"/><a:font script="Syrj" typeface="Estrangelo Edessa"/><a:font script="Syre" typeface="Estrangelo Edessa"/><a:font script="Sora" typeface="Nirmala UI"/><a:font script="Tale" typeface="Microsoft Tai Le"/><a:font script="Talu" typeface="Microsoft New Tai Lue"/><a:font script="Tfng" typeface="Ebrima"/></a:minorFont></a:fontScheme><a:fmtScheme name="Office"><a:fillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="phClr"><a:lumMod val="110000"/><a:satMod val="105000"/><a:tint val="67000"/></a:schemeClr></a:gs><a:gs pos="50000"><a:schemeClr val="phClr"><a:lumMod val="105000"/><a:satMod val="103000"/><a:tint val="73000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="phClr"><a:lumMod val="105000"/><a:satMod val="109000"/><a:tint val="81000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill><a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="phClr"><a:satMod val="103000"/><a:lumMod val="102000"/><a:tint val="94000"/></a:schemeClr></a:gs><a:gs pos="50000"><a:schemeClr val="phClr"><a:satMod val="110000"/><a:lumMod val="100000"/><a:shade val="100000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="phClr"><a:lumMod val="99000"/><a:satMod val="120000"/><a:shade val="78000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill></a:fillStyleLst><a:lnStyleLst><a:ln w="12700" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln><a:ln w="19050" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln><a:ln w="25400" cap="flat" cmpd="sng" algn="ctr"><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:prstDash val="solid"/><a:miter lim="800000"/></a:ln></a:lnStyleLst><a:effectStyleLst><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst/></a:effectStyle><a:effectStyle><a:effectLst><a:outerShdw blurRad="57150" dist="19050" dir="5400000" algn="ctr" rotWithShape="0"><a:srgbClr val="000000"><a:alpha val="63000"/></a:srgbClr></a:outerShdw></a:effectLst></a:effectStyle></a:effectStyleLst><a:bgFillStyleLst><a:solidFill><a:schemeClr val="phClr"/></a:solidFill><a:solidFill><a:schemeClr val="phClr"><a:tint val="95000"/><a:satMod val="170000"/></a:schemeClr></a:solidFill><a:gradFill rotWithShape="1"><a:gsLst><a:gs pos="0"><a:schemeClr val="phClr"><a:tint val="93000"/><a:satMod val="150000"/><a:shade val="98000"/><a:lumMod val="102000"/></a:schemeClr></a:gs><a:gs pos="50000"><a:schemeClr val="phClr"><a:tint val="98000"/><a:satMod val="130000"/><a:shade val="90000"/><a:lumMod val="103000"/></a:schemeClr></a:gs><a:gs pos="100000"><a:schemeClr val="phClr"><a:shade val="63000"/><a:satMod val="120000"/></a:schemeClr></a:gs></a:gsLst><a:lin ang="5400000" scaled="0"/></a:gradFill></a:bgFillStyleLst></a:fmtScheme></a:themeElements><a:objectDefaults><a:lnDef><a:spPr/><a:bodyPr/><a:lstStyle/><a:style><a:lnRef idx="2"><a:schemeClr val="accent1"/></a:lnRef><a:fillRef idx="0"><a:schemeClr val="accent1"/></a:fillRef><a:effectRef idx="1"><a:schemeClr val="accent1"/></a:effectRef><a:fontRef idx="minor"><a:schemeClr val="tx1"/></a:fontRef></a:style></a:lnDef></a:objectDefaults><a:extraClrSchemeLst/><a:extLst><a:ext uri="{05A4C25C-085E-4340-85A3-A5531E510DB2}"><thm15:themeFamily xmlns:thm15="http://schemas.microsoft.com/office/thememl/2012/main" name="Office Theme" id="{2E142A2C-CD16-42D6-873A-C26D2A0506FA}" vid="{1BDDFF52-6CD6-40A5-AB3C-68EB2F1E4D0A}"/></a:ext></a:extLst></a:theme>`; })(window.RELIX = window.RELIX || {});
+
+</script>
+<script>
+/* Lectura y escritura de .xlsx (SpreadsheetML) a mano. Solo lo que necesita el generador RELIX. */
+(function (R) {
+  'use strict';
+  // ---------- utilidades A1 ----------
+  function colNum(s) { let n = 0; for (const ch of s.toUpperCase()) n = n * 26 + (ch.charCodeAt(0) - 64); return n; }
+  function colName(n) { let s = ''; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; }
+  function ref(a1) { const m = /^\$?([A-Z]+)\$?(\d+)$/i.exec(a1); if (!m) throw new Error('Ref ' + a1); return { c: colNum(m[1]), r: +m[2] }; }
+  function rng(a1) { const [a, b] = a1.split(':'); const p = ref(a), q = b ? ref(b) : p; return { r1: Math.min(p.r, q.r), c1: Math.min(p.c, q.c), r2: Math.max(p.r, q.r), c2: Math.max(p.c, q.c) }; }
+  function a1(r, c) { return colName(c) + r; }
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const escT = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+  const clone = o => JSON.parse(JSON.stringify(o));
+
+  // ---------- lectura ----------
+  const BUILTIN_FMT = { 0: 'General', 1: '0', 2: '0.00', 3: '#,##0', 4: '#,##0.00', 9: '0%', 10: '0.00%', 14: 'm/d/yyyy', 15: 'd-mmm-yy', 16: 'd-mmm', 17: 'mmm-yy', 18: 'h:mm AM/PM', 19: 'h:mm:ss AM/PM', 20: 'h:mm', 21: 'h:mm:ss', 22: 'm/d/yyyy h:mm', 45: 'mm:ss', 46: '[h]:mm:ss', 47: 'mm:ss.0', 49: '@' };
+  async function readWorkbook(buf) {
+    const z = await R.zip.readZip(buf);
+    const dec = new TextDecoder();
+    const txt = async n => { const b = await z.get(n); return b ? dec.decode(b) : null; };
+    const dp = new DOMParser(); const X = s => dp.parseFromString(s, 'application/xml');
+    const wbx = await txt('xl/workbook.xml'); if (!wbx) throw new Error('NOXLSX');
+    const wb = X(wbx);
+    const rels = X(await txt('xl/_rels/workbook.xml.rels'));
+    const relMap = {}; for (const r of rels.getElementsByTagName('Relationship')) relMap[r.getAttribute('Id')] = r.getAttribute('Target');
+    const sheets = [];
+    for (const s of wb.getElementsByTagName('sheet')) {
+      const id = s.getAttribute('r:id') || s.getAttributeNS('http://schemas.openxmlformats.org/officeDocument/2006/relationships', 'id');
+      let t = relMap[id] || ''; t = t.startsWith('/') ? t.slice(1) : 'xl/' + t.replace(/^\.\//, '');
+      sheets.push({ name: s.getAttribute('name'), path: t });
+    }
+    const pr = wb.getElementsByTagName('workbookPr')[0];
+    const date1904 = !!(pr && /^(1|true)$/.test(pr.getAttribute('date1904') || ''));
+    const ss = [];
+    const ssx = await txt('xl/sharedStrings.xml');
+    if (ssx) {
+      for (const si of X(ssx).getElementsByTagName('si')) {
+        let s = '';
+        for (const t of si.getElementsByTagName('t')) { const p = t.parentNode.localName; if (p === 'si' || p === 'r') s += t.textContent; }
+        ss.push(s);
+      }
+    }
+    const xfFmt = []; const fmtCode = {};
+    const stx = await txt('xl/styles.xml');
+    if (stx) {
+      const st = X(stx);
+      for (const nf of st.getElementsByTagName('numFmt')) fmtCode[+nf.getAttribute('numFmtId')] = nf.getAttribute('formatCode');
+      const cx = st.getElementsByTagName('cellXfs')[0];
+      if (cx) for (const xf of cx.getElementsByTagName('xf')) { const id = +(xf.getAttribute('numFmtId') || 0); xfFmt.push({ id, code: fmtCode[id] || BUILTIN_FMT[id] || 'General' }); }
+    }
+    return {
+      sheetNames: sheets.map(s => s.name),
+      date1904,
+      async sheet(name) {
+        const sh = sheets.find(s => s.name.trim() === name); if (!sh) return null;
+        const doc = X(await txt(sh.path));
+        const cells = new Map(); let maxRow = 0, maxCol = 0;
+        let rowNo = 0;
+        for (const row of doc.getElementsByTagName('row')) {
+          rowNo = row.getAttribute('r') ? +row.getAttribute('r') : rowNo + 1;
+          let colNo = 0;
+          for (const c of row.getElementsByTagName('c')) {
+            const rr = c.getAttribute('r'); let rc;
+            if (rr) { rc = ref(rr); colNo = rc.c; } else { colNo++; rc = { r: rowNo, c: colNo }; }
+            const t = c.getAttribute('t') || 'n'; const sIdx = +(c.getAttribute('s') || 0);
+            const vEl = c.getElementsByTagName('v')[0]; const raw = vEl ? vEl.textContent : null;
+            let v = null;
+            if (t === 's') v = raw == null ? null : ss[+raw];
+            else if (t === 'inlineStr') { const is = c.getElementsByTagName('is')[0]; v = is ? [...is.getElementsByTagName('t')].map(x => x.textContent).join('') : ''; }
+            else if (t === 'str') v = raw;
+            else if (t === 'b') v = raw === '1';
+            else if (t === 'e') v = { error: raw };
+            else v = raw == null || raw === '' ? null : parseFloat(raw);
+            if (v === null || v === '') { if (!sIdx) continue; }
+            cells.set(rc.r * 20000 + rc.c, { v, fmt: xfFmt[sIdx] || { id: 0, code: 'General' } });
+            if (v !== null && v !== '') { if (rc.r > maxRow) maxRow = rc.r; if (rc.c > maxCol) maxCol = rc.c; }
+          }
+        }
+        return {
+          name: sh.name, maxRow, maxCol,
+          get(r, c) { const x = cells.get(r * 20000 + c); return x ? x.v : null; },
+          fmt(r, c) { const x = cells.get(r * 20000 + c); return x ? x.fmt : { id: 0, code: 'General' }; },
+          text(r, c) { const x = cells.get(r * 20000 + c); if (!x || x.v === null) return ''; if (typeof x.v === 'object') return x.v.error; return String(x.v); }
+        };
+      }
+    };
+  }
+
+  // ---------- estilos ----------
+  class Styles {
+    constructor() {
+      this.fonts = ['<font><sz val="11"/><color theme="1"/><name val="Aptos Narrow"/><family val="2"/><scheme val="minor"/></font>'];
+      this.fontIdx = new Map([['__default', 0]]);
+      this.fills = ['<fill><patternFill patternType="none"/></fill>', '<fill><patternFill patternType="gray125"/></fill>'];
+      this.fillIdx = new Map();
+      this.borders = ['<border><left/><right/><top/><bottom/><diagonal/></border>'];
+      this.borderIdx = new Map([['{}', 0]]);
+      this.numFmts = []; this.numFmtIdx = new Map();
+      this.xfs = ['<xf numFmtId="0" fontId="0" fillId="0" borderId="0" xfId="0"/>'];
+      this.xfIdx = new Map();
+      this.dxfs = []; this.dxfIdx = new Map();
+    }
+    font(f) {
+      const k = JSON.stringify(f); if (this.fontIdx.has(k)) return this.fontIdx.get(k);
+      const x = '<font>' + (f.b ? '<b/>' : '') + (f.i ? '<i/>' : '') + `<sz val="${f.sz}"/><color rgb="FF${f.color}"/><name val="${esc(f.name)}"/><family val="2"/></font>`;
+      this.fonts.push(x); this.fontIdx.set(k, this.fonts.length - 1); return this.fonts.length - 1;
+    }
+    fill(rgb) {
+      if (!rgb) return 0; if (this.fillIdx.has(rgb)) return this.fillIdx.get(rgb);
+      this.fills.push(`<fill><patternFill patternType="solid"><fgColor rgb="FF${rgb}"/><bgColor indexed="64"/></patternFill></fill>`);
+      this.fillIdx.set(rgb, this.fills.length - 1); return this.fills.length - 1;
+    }
+    border(b) {
+      const k = JSON.stringify(b || {}); if (this.borderIdx.has(k)) return this.borderIdx.get(k);
+      const side = n => { const s = b && b[n]; return s && s.style ? `<${n} style="${s.style}"><color rgb="FF${s.color}"/></${n}>` : `<${n}/>`; };
+      this.borders.push('<border>' + side('left') + side('right') + side('top') + side('bottom') + '<diagonal/></border>');
+      this.borderIdx.set(k, this.borders.length - 1); return this.borders.length - 1;
+    }
+    numFmt(code, id) {
+      if (id != null && id < 164) return id;
+      if (!code || code === 'General') return 0;
+      const builtin = Object.entries(BUILTIN_FMT).find(([, v]) => v === code); if (builtin) return +builtin[0];
+      if (this.numFmtIdx.has(code)) return this.numFmtIdx.get(code);
+      const nid = 164 + this.numFmts.length; this.numFmts.push(`<numFmt numFmtId="${nid}" formatCode="${esc(code)}"/>`); this.numFmtIdx.set(code, nid); return nid;
+    }
+    xf(st) {
+      const k = JSON.stringify(st); if (this.xfIdx.has(k)) return this.xfIdx.get(k);
+      const fo = this.font(st.font), fi = this.fill(st.fill), bo = this.border(st.border), nf = this.numFmt(st.numFmt, st.numFmtId);
+      const al = st.align || {};
+      const alx = [al.h ? `horizontal="${al.h}"` : '', al.v ? `vertical="${al.v}"` : '', al.indent ? `indent="${al.indent}"` : '', al.wrap ? 'wrapText="1"' : ''].filter(Boolean).join(' ');
+      const x = `<xf numFmtId="${nf}" fontId="${fo}" fillId="${fi}" borderId="${bo}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1"${alx ? ' applyAlignment="1"><alignment ' + alx + '/></xf>' : '/>'}`;
+      this.xfs.push(x); this.xfIdx.set(k, this.xfs.length - 1); return this.xfs.length - 1;
+    }
+    dxf(d) {
+      const k = JSON.stringify(d); if (this.dxfIdx.has(k)) return this.dxfIdx.get(k);
+      this.dxfs.push('<dxf><font>' + (d.b ? '<b/>' : '') + (d.i ? '<i/>' : '') + (d.color ? `<color rgb="FF${d.color}"/>` : '') + '</font>' + (d.fill ? `<fill><patternFill><bgColor rgb="FF${d.fill}"/></patternFill></fill>` : '') + '</dxf>');
+      this.dxfIdx.set(k, this.dxfs.length - 1); return this.dxfs.length - 1;
+    }
+    xml() {
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">' +
+        (this.numFmts.length ? `<numFmts count="${this.numFmts.length}">${this.numFmts.join('')}</numFmts>` : '') +
+        `<fonts count="${this.fonts.length}">${this.fonts.join('')}</fonts>` +
+        `<fills count="${this.fills.length}">${this.fills.join('')}</fills>` +
+        `<borders count="${this.borders.length}">${this.borders.join('')}</borders>` +
+        '<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>' +
+        `<cellXfs count="${this.xfs.length}">${this.xfs.join('')}</cellXfs>` +
+        '<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles>' +
+        `<dxfs count="${this.dxfs.length}">${this.dxfs.join('')}</dxfs>` +
+        '<tableStyles count="0" defaultTableStyle="TableStyleMedium2" defaultPivotStyle="PivotStyleLight16"/></styleSheet>';
+    }
+  }
+
+  // ---------- hoja ----------
+  class Sheet {
+    constructor(wb, name, base) {
+      this.wb = wb; this.name = name; this.base = base;
+      this.cells = new Map(); this.colW = {}; this.colStyle = {}; this.hidden = new Set(); this.rowH = {};
+      this.merges = []; this.cf = []; this.view = { grid: true, zoom: 100 }; this.page = null; this.drawing = null;
+    }
+    key(r, c) { return r * 20000 + c; }
+    cell(r, c) { const k = this.key(r, c); let x = this.cells.get(k); if (!x) { x = { r, c, v: null, f: null, st: clone(this.colStyle[c] || this.base) }; this.cells.set(k, x); } return x; }
+    peek(r, c) { return this.cells.get(this.key(r, c)) || null; }
+    R(a) { return new Range(this, typeof a === 'string' ? rng(a) : a); }
+    setColWidth(c, w) { this.colW[c] = w; }
+  }
+
+  // Merge profundo de estilo: patch puede traer font, fill, align, border, numFmt
+  function applyPatch(st, p) {
+    if (p.font) st.font = Object.assign({}, st.font, p.font);
+    if ('fill' in p) st.fill = p.fill;
+    if (p.align) st.align = Object.assign({}, st.align || {}, p.align);
+    if ('numFmt' in p) { st.numFmt = p.numFmt; delete st.numFmtId; }
+    if ('numFmtId' in p) { st.numFmtId = p.numFmtId; st.numFmt = p.numFmtCode || null; }
+    if (p.border) { st.border = Object.assign({}, st.border || {}); for (const s of Object.keys(p.border)) { if (p.border[s] === null) delete st.border[s]; else st.border[s] = p.border[s]; } }
+  }
+
+  class Range {
+    constructor(sh, g) { this.sh = sh; this.g = g; }
+    get first() { return this.sh.cell(this.g.r1, this.g.c1); }
+    each(fn) { for (let r = this.g.r1; r <= this.g.r2; r++) for (let c = this.g.c1; c <= this.g.c2; c++) fn(this.sh.cell(r, c), r, c); return this; }
+    val(v) { this.each(x => { x.v = v; x.f = null; }); return this; }
+    v1(v) { const x = this.first; x.v = v; x.f = null; return this; }
+    formula(f) { const x = this.first; x.f = f.replace(/^=/, ''); x.v = null; return this; }
+    style(p) { this.each(x => applyPatch(x.st, p)); return this; }
+    font(f) { return this.style({ font: f }); }
+    fill(rgb) { return this.style({ fill: rgb }); }
+    align(a) { return this.style({ align: a }); }
+    numFmt(code) { return this.style({ numFmt: code }); }
+    merge() { this.sh.merges.push(this.g); return this; }
+    // edge: 'left','top','bottom','right','insideV','insideH','all'
+    border(edge, spec) {
+      const g = this.g; const s = spec ? { style: spec.style || 'thin', color: spec.color } : null;
+      this.each((x, r, c) => {
+        const p = {};
+        if (edge === 'all' || edge === 'left') { if (edge === 'all' || c === g.c1) p.left = s; }
+        if (edge === 'all' || edge === 'right') { if (edge === 'all' || c === g.c2) p.right = s; }
+        if (edge === 'all' || edge === 'top') { if (edge === 'all' || r === g.r1) p.top = s; }
+        if (edge === 'all' || edge === 'bottom') { if (edge === 'all' || r === g.r2) p.bottom = s; }
+        if (edge === 'insideV') { if (c > g.c1) p.left = s; if (c < g.c2) p.right = s; }
+        if (edge === 'insideH') { if (r > g.r1) p.top = s; if (r < g.r2) p.bottom = s; }
+        if (Object.keys(p).length) applyPatch(x.st, { border: p });
+      });
+      return this;
+    }
+    rowHeight(h) { for (let r = this.g.r1; r <= this.g.r2; r++) this.sh.rowH[r] = h; return this; }
+    get addr() { return a1(this.g.r1, this.g.c1) + (this.g.r2 !== this.g.r1 || this.g.c2 !== this.g.c1 ? ':' + a1(this.g.r2, this.g.c2) : ''); }
+    cfBeginsWith(rules) { this.sh.cf.push({ sqref: this.addr, tl: a1(this.g.r1, this.g.c1), rules: rules.map(x => Object.assign({ type: 'beginsWith' }, x)) }); return this; }
+    cfDataBar(color, min, max) { this.sh.cf.push({ sqref: this.addr, rules: [{ type: 'dataBar', color, min, max }] }); return this; }
+  }
+
+  // ---------- libro ----------
+  class Workbook {
+    constructor() { this.sheets = []; this.styles = new Styles(); this.ss = []; this.ssIdx = new Map(); this.names = []; this.active = 0; this.extraFiles = []; }
+    add(name, base) { const s = new Sheet(this, name, base); this.sheets.push(s); return s; }
+    sst(s) { if (this.ssIdx.has(s)) return this.ssIdx.get(s); this.ss.push(s); this.ssIdx.set(s, this.ss.length - 1); return this.ss.length - 1; }
+    sheetXml(sh, idx) {
+      const st = this.styles; const baseXf = st.xf(sh.base);
+      const rows = new Map(); let maxR = 1, maxC = 1, minR = 1e9, minC = 1e9;
+      for (const x of sh.cells.values()) { if (!rows.has(x.r)) rows.set(x.r, []); rows.get(x.r).push(x); }
+      for (const r of Object.keys(sh.rowH)) if (!rows.has(+r)) rows.set(+r, []);
+      const rnums = [...rows.keys()].sort((a, b) => a - b);
+      let sd = '';
+      for (const r of rnums) {
+        const cs = rows.get(r).sort((a, b) => a.c - b.c);
+        const ht = sh.rowH[r];
+        sd += `<row r="${r}"${ht != null ? ` ht="${ht}" customHeight="1"` : ''}>`;
+        for (const x of cs) {
+          const s = st.xf(x.st); const ad = a1(x.r, x.c);
+          if (x.v != null || x.f) { minR = Math.min(minR, r); maxR = Math.max(maxR, r); minC = Math.min(minC, x.c); maxC = Math.max(maxC, x.c); }
+          if (x.f) {
+            let cached = '';
+            if (typeof x.v === 'number') cached = `<v>${x.v}</v>`;
+            sd += `<c r="${ad}" s="${s}"${typeof x.v === 'string' ? ' t="str"' : ''}><f>${escT(x.f)}</f>${typeof x.v === 'string' ? `<v>${escT(x.v)}</v>` : cached}</c>`;
+          } else if (x.v == null) sd += `<c r="${ad}" s="${s}"/>`;
+          else if (typeof x.v === 'number') sd += `<c r="${ad}" s="${s}"><v>${x.v}</v></c>`;
+          else if (typeof x.v === 'boolean') sd += `<c r="${ad}" s="${s}" t="b"><v>${x.v ? 1 : 0}</v></c>`;
+          else sd += `<c r="${ad}" s="${s}" t="s"><v>${this.sst(String(x.v))}</v></c>`;
+        }
+        sd += '</row>';
+      }
+      // columnas: todas con el estilo base (como Range.Cells.Font en Excel)
+      const cols = []; const DEFW = 10.90625;
+      const special = new Set([...Object.keys(sh.colW).map(Number), ...sh.hidden, ...Object.keys(sh.colStyle).map(Number)]);
+      const sorted = [...special].sort((a, b) => a - b);
+      let cur = 1;
+      const colXml = (a, b, c) => {
+        const w = sh.colW[c]; const hid = sh.hidden.has(c); const cs = sh.colStyle[c] ? st.xf(sh.colStyle[c]) : baseXf;
+        return `<col min="${a}" max="${b}" width="${w != null ? w : DEFW}" style="${cs}"${hid ? ' hidden="1"' : ''}${w != null ? ' customWidth="1"' : ''}/>`;
+      };
+      for (const c of sorted) { if (c > cur) cols.push(`<col min="${cur}" max="${c - 1}" width="${DEFW}" style="${baseXf}"/>`); cols.push(colXml(c, c, c)); cur = c + 1; }
+      if (cur <= 16384) cols.push(`<col min="${cur}" max="16384" width="${DEFW}" style="${baseXf}"/>`);
+      // formato condicional
+      let cfx = ''; let prio = 1;
+      for (const blk of sh.cf) {
+        cfx += `<conditionalFormatting sqref="${blk.sqref}">`;
+        for (const rl of blk.rules) {
+          if (rl.type === 'beginsWith') {
+            const d = st.dxf(rl.dxf); const t = rl.text.replace(/"/g, '""');
+            cfx += `<cfRule type="beginsWith" dxfId="${d}" priority="${prio++}" stopIfTrue="1" operator="beginsWith" text="${esc(rl.text)}"><formula>${escT(`LEFT(${blk.tl},LEN("${t}"))="${t}"`)}</formula></cfRule>`;
+          } else if (rl.type === 'dataBar') {
+            cfx += `<cfRule type="dataBar" priority="${prio++}"><dataBar minLength="0" maxLength="100"><cfvo type="num" val="${rl.min}"/><cfvo type="num" val="${rl.max}"/><color rgb="FF${rl.color}"/></dataBar></cfRule>`;
+          } else if (rl.type === 'expression') {
+            const d = st.dxf(rl.dxf);
+            cfx += `<cfRule type="expression" dxfId="${d}" priority="${prio++}"><formula>${escT(rl.formula)}</formula></cfRule>`;
+          } else if (rl.type === 'colorScale') {
+            cfx += `<cfRule type="colorScale" priority="${prio++}"><colorScale>${rl.points.map(p => `<cfvo type="num" val="${p.v}"/>`).join('')}${rl.points.map(p => `<color rgb="FF${p.color}"/>`).join('')}</colorScale></cfRule>`;
+          }
+        }
+        cfx += '</conditionalFormatting>';
+      }
+      const merges = sh.merges.length ? `<mergeCells count="${sh.merges.length}">${sh.merges.map(g => `<mergeCell ref="${a1(g.r1, g.c1)}:${a1(g.r2, g.c2)}"/>`).join('')}</mergeCells>` : '';
+      const pg = sh.page;
+      return '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">' +
+        (pg && pg.fitWidth ? '<sheetPr><pageSetUpPr fitToPage="1"/></sheetPr>' : '') +
+        `<dimension ref="${minR > 1e8 ? 'A1' : a1(minR, minC) + ':' + a1(maxR, maxC)}"/>` +
+        `<sheetViews><sheetView${sh.view.grid ? '' : ' showGridLines="0"'}${idx === this.active ? ' tabSelected="1"' : ''}${sh.view.zoom !== 100 ? ` zoomScale="${sh.view.zoom}" zoomScaleNormal="${sh.view.zoom}"` : ''} workbookViewId="0"/></sheetViews>` +
+        '<sheetFormatPr baseColWidth="10" defaultRowHeight="16"/>' +
+        `<cols>${cols.join('')}</cols><sheetData>${sd}</sheetData>${merges}${cfx}` +
+        '<pageMargins left="0.7" right="0.7" top="0.75" bottom="0.75" header="0.3" footer="0.3"/>' +
+        (pg ? `<pageSetup orientation="${pg.landscape ? 'landscape' : 'portrait'}"${pg.fitWidth ? ' fitToWidth="1" fitToHeight="0"' : ''}/>` : '') +
+        (sh.drawing ? '<drawing r:id="rIdDr1"/>' : '') +
+        '</worksheet>';
+    }
+    async toBlob() {
+      const files = [];
+      // dibujos y gráficos
+      const parts = []; let chartNo = 0, drawNo = 0;
+      const REL = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">';
+      for (const s of this.sheets) {
+        if (!s.anchors || !s.anchors.length) continue;
+        const dname = `drawing${++drawNo}.xml`; s.drawing = dname;
+        const dxml = R.charts.sheetDrawing(s.anchors);
+        const rels = [];
+        for (const a of s.anchors) {
+          if (a.type !== 'chart') continue;
+          const cn = ++chartNo;
+          rels.push(`<Relationship Id="${a.rid}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chart" Target="../charts/chart${cn}.xml"/>`);
+          parts.push({ name: `xl/charts/chart${cn}.xml`, data: a.xml, ct: 'application/vnd.openxmlformats-officedocument.drawingml.chart+xml' });
+          if (a.userShapes) {
+            const un = `drawing${++drawNo}.xml`;
+            parts.push({ name: `xl/drawings/${un}`, data: a.userShapes, ct: 'application/vnd.openxmlformats-officedocument.drawingml.chartshapes+xml' });
+            parts.push({ name: `xl/charts/_rels/chart${cn}.xml.rels`, data: REL + `<Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/chartUserShapes" Target="../drawings/${un}"/></Relationships>` });
+          }
+        }
+        parts.push({ name: `xl/drawings/${dname}`, data: dxml, ct: 'application/vnd.openxmlformats-officedocument.drawing+xml' });
+        parts.push({ name: `xl/drawings/_rels/${dname}.rels`, data: REL + rels.join('') + '</Relationships>' });
+      }
+      this.extraFiles = this.extraFiles.concat(parts);
+      const sheetX = this.sheets.map((s, i) => this.sheetXml(s, i));
+      const ct = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>',
+        '<Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/>',
+        '<Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/>',
+        '<Override PartName="/xl/sharedStrings.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sharedStrings+xml"/>',
+        '<Override PartName="/xl/theme/theme1.xml" ContentType="application/vnd.openxmlformats-officedocument.theme+xml"/>',
+        '<Override PartName="/docProps/core.xml" ContentType="application/vnd.openxmlformats-package.core-properties+xml"/>',
+        '<Override PartName="/docProps/app.xml" ContentType="application/vnd.openxmlformats-officedocument.extended-properties+xml"/>'];
+      this.sheets.forEach((s, i) => ct.push(`<Override PartName="/xl/worksheets/sheet${i + 1}.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/>`));
+      for (const f of this.extraFiles) if (f.ct) ct.push(`<Override PartName="/${f.name}" ContentType="${f.ct}"/>`);
+      ct.push('</Types>');
+      files.push({ name: '[Content_Types].xml', data: ct.join('') });
+      files.push({ name: '_rels/.rels', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/package/2006/relationships/metadata/core-properties" Target="docProps/core.xml"/><Relationship Id="rId3" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/extended-properties" Target="docProps/app.xml"/></Relationships>' });
+      const now = new Date().toISOString().replace(/\.\d+Z$/, 'Z');
+      files.push({ name: 'docProps/core.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<cp:coreProperties xmlns:cp="http://schemas.openxmlformats.org/package/2006/metadata/core-properties" xmlns:dc="http://purl.org/dc/elements/1.1/" xmlns:dcterms="http://purl.org/dc/terms/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"><dc:creator>Generador RELIX</dc:creator><dcterms:created xsi:type="dcterms:W3CDTF">${now}</dcterms:created><dcterms:modified xsi:type="dcterms:W3CDTF">${now}</dcterms:modified></cp:coreProperties>` });
+      files.push({ name: 'docProps/app.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Properties xmlns="http://schemas.openxmlformats.org/officeDocument/2006/extended-properties"><Application>Microsoft Excel</Application></Properties>' });
+      const wbRels = ['<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">'];
+      this.sheets.forEach((s, i) => wbRels.push(`<Relationship Id="rId${i + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet${i + 1}.xml"/>`));
+      const n = this.sheets.length;
+      wbRels.push(`<Relationship Id="rId${n + 1}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>`);
+      wbRels.push(`<Relationship Id="rId${n + 2}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/sharedStrings" Target="sharedStrings.xml"/>`);
+      wbRels.push(`<Relationship Id="rId${n + 3}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/theme" Target="theme/theme1.xml"/>`);
+      wbRels.push('</Relationships>');
+      const defNames = this.names.length ? `<definedNames>${this.names.map(d => `<definedName name="${d.name}"${d.sheet != null ? ` localSheetId="${d.sheet}"` : ''}>${escT(d.ref)}</definedName>`).join('')}</definedNames>` : '';
+      files.push({ name: 'xl/workbook.xml', data: '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><workbookPr defaultThemeVersion="202300"/>' +
+        `<bookViews><workbookView xWindow="0" yWindow="0" windowWidth="28800" windowHeight="15000" activeTab="${this.active}"/></bookViews><sheets>` +
+        this.sheets.map((s, i) => `<sheet name="${esc(s.name)}" sheetId="${i + 1}" r:id="rId${i + 1}"/>`).join('') + `</sheets>${defNames}<calcPr calcId="191029" fullCalcOnLoad="1"/></workbook>` });
+      files.push({ name: 'xl/_rels/workbook.xml.rels', data: wbRels.join('') });
+      sheetX.forEach((x, i) => files.push({ name: `xl/worksheets/sheet${i + 1}.xml`, data: x }));
+      this.sheets.forEach((s, i) => { if (s.drawing) files.push({ name: `xl/worksheets/_rels/sheet${i + 1}.xml.rels`, data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rIdDr1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/drawing" Target="../drawings/${s.drawing}"/></Relationships>` }); });
+      files.push({ name: 'xl/styles.xml', data: this.styles.xml() });
+      files.push({ name: 'xl/sharedStrings.xml', data: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<sst xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" count="${this.ss.length}" uniqueCount="${this.ss.length}">` + this.ss.map(s => `<si><t xml:space="preserve">${escT(s)}</t></si>`).join('') + '</sst>' });
+      files.push({ name: 'xl/theme/theme1.xml', data: R.THEME_XML });
+      for (const f of this.extraFiles) files.push({ name: f.name, data: f.data });
+      return R.zip.writeZip(files, 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+    }
+  }
+
+  R.xlsx = { readWorkbook, Workbook, colNum, colName, ref, rng, a1, esc, escT };
+})(window.RELIX = window.RELIX || {});
+
+</script>
+<script>
+/* Gráficos nativos de Excel (DrawingML) y dibujos de hoja. */
+(function (R) {
+  'use strict';
+  const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const EMU = 12700; // 1 pt
+  const NS_C = 'xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"';
+  const f6 = x => (Math.round(x * 1e6) / 1e6).toString();
+
+  const noLine = '<a:ln><a:noFill/></a:ln>';
+  const fontTx = '<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr><a:latin typeface="Segoe UI"/><a:ea typeface="Segoe UI"/><a:cs typeface="Segoe UI"/></a:defRPr></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr>';
+  const flags = v => `<c:showLegendKey val="0"/><c:showVal val="${v}"/><c:showCatName val="0"/><c:showSerName val="0"/><c:showPercent val="0"/><c:showBubbleSize val="0"/>`;
+  function rich(text, opt) {
+    opt = opt || {};
+    const rp = `<a:rPr lang="es-CL"${opt.sz ? ` sz="${opt.sz}"` : ''}${opt.b ? ' b="1"' : ''}>${opt.color ? `<a:solidFill><a:srgbClr val="${opt.color}"/></a:solidFill>` : ''}</a:rPr>`;
+    return `<c:tx><c:rich><a:bodyPr/><a:lstStyle/><a:p><a:r>${rp}<a:t>${esc(text)}</a:t></a:r></a:p></c:rich></c:tx>`;
+  }
+  const strCache = (f, arr) => `<c:strRef><c:f>${esc(f)}</c:f><c:strCache><c:ptCount val="${arr.length}"/>${arr.map((v, i) => `<c:pt idx="${i}"><c:v>${esc(v)}</c:v></c:pt>`).join('')}</c:strCache></c:strRef>`;
+  const numCache = (f, arr, fmt) => `<c:numRef><c:f>${esc(f)}</c:f><c:numCache><c:formatCode>${esc(fmt || 'General')}</c:formatCode><c:ptCount val="${arr.length}"/>${arr.map((v, i) => `<c:pt idx="${i}"><c:v>${v == null ? '#N/A' : v}</c:v></c:pt>`).join('')}</c:numCache></c:numRef>`;
+  const layout = l => l ? `<c:layout><c:manualLayout>${l.inner ? '<c:layoutTarget val="inner"/>' : ''}<c:xMode val="edge"/><c:yMode val="edge"/><c:x val="${f6(l.x)}"/><c:y val="${f6(l.y)}"/><c:w val="${f6(l.w)}"/><c:h val="${f6(l.h)}"/></c:manualLayout></c:layout>` : '<c:layout/>';
+
+  /* Barras horizontales (paneles por día).
+     o = { cat:{f,vals}, series:[{name,color,f,vals,labels:[{idx,text}]}], gap, overlap, min, max, plot:{x,y,w,h}, legend:{x,y,w,h}, catLine } */
+  function barChart(o) {
+    const ser = o.series.map((s, i) => {
+      const lbls = (s.labels || []).map(l => `<c:dLbl><c:idx val="${l.idx}"/>${rich(l.text)}<c:dLblPos val="outEnd"/>${flags(1)}</c:dLbl>`).join('');
+      return `<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${esc(s.name)}</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill>${noLine}</c:spPr><c:invertIfNegative val="0"/>` +
+        `<c:dLbls>${lbls}<c:numFmt formatCode="\\+0&quot; min&quot;;\\-0&quot; min&quot;;0&quot; min&quot;" sourceLinked="0"/><c:spPr><a:noFill/>${noLine}</c:spPr>${flags(0)}<c:showLeaderLines val="0"/></c:dLbls>` +
+        `<c:cat>${strCache(o.cat.f, o.cat.vals)}</c:cat><c:val>${numCache(s.f, s.vals)}</c:val></c:ser>`;
+    }).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace ${NS_C}><c:date1904 val="0"/><c:lang val="es-CL"/><c:roundedCorners val="0"/>` +
+      `<c:chart><c:autoTitleDeleted val="1"/><c:plotArea>${layout(Object.assign({ inner: true }, o.plot))}` +
+      `<c:barChart><c:barDir val="bar"/><c:grouping val="clustered"/><c:varyColors val="0"/>${ser}<c:gapWidth val="${o.gap}"/><c:overlap val="${o.overlap}"/><c:axId val="500000001"/><c:axId val="500000002"/></c:barChart>` +
+      `<c:catAx><c:axId val="500000001"/><c:scaling><c:orientation val="maxMin"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="none"/>` +
+      `<c:spPr><a:ln w="9525"><a:solidFill><a:srgbClr val="${o.catLine}"/></a:solidFill></a:ln></c:spPr><c:crossAx val="500000002"/><c:crosses val="autoZero"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>` +
+      `<c:valAx><c:axId val="500000002"/><c:scaling><c:orientation val="minMax"/><c:max val="${o.max}"/><c:min val="${o.min}"/></c:scaling><c:delete val="0"/><c:axPos val="t"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="none"/>` +
+      `<c:spPr><a:noFill/>${noLine}</c:spPr><c:crossAx val="500000001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/></c:valAx>` +
+      `<c:spPr><a:noFill/>${noLine}</c:spPr></c:plotArea>` +
+      `<c:legend><c:legendPos val="t"/>${layout(o.legend)}<c:overlay val="1"/></c:legend><c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/><c:extLst><c:ext uri="{56B9EC1D-385E-4148-901F-78D8002777C0}" xmlns:c16r3="http://schemas.microsoft.com/office/drawing/2017/03/chart"><c16r3:dataDisplayOptions16><c16r3:dispNaAsBlank val="1"/></c16r3:dataDisplayOptions16></c:ext></c:extLst></c:chart>` +
+      `<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill>${noLine}</c:spPr>${fontTx}` +
+      (o.userShapes ? '<c:userShapes r:id="rId1"/>' : '') + '</c:chartSpace>';
+  }
+
+  /* Formas dentro del gráfico (posiciones relativas 0..1) */
+  function userShapes(shapes) {
+    let id = 2;
+    const body = shapes.map(s => {
+      const anc = `<cdr:from><cdr:x>${f6(s.x1)}</cdr:x><cdr:y>${f6(s.y1)}</cdr:y></cdr:from><cdr:to><cdr:x>${f6(s.x2)}</cdr:x><cdr:y>${f6(s.y2)}</cdr:y></cdr:to>`;
+      if (s.type === 'line') {
+        return `<cdr:relSizeAnchor xmlns:cdr="http://schemas.openxmlformats.org/drawingml/2006/chartDrawing">${anc}<cdr:cxnSp macro=""><cdr:nvCxnSpPr><cdr:cNvPr id="${id++}" name="Línea meta"/><cdr:cNvCxnSpPr/></cdr:nvCxnSpPr>` +
+          `<cdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm><a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="${Math.round(s.w * EMU)}"><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:prstDash val="dash"/></a:ln></cdr:spPr></cdr:cxnSp></cdr:relSizeAnchor>`;
+      }
+      return `<cdr:relSizeAnchor xmlns:cdr="http://schemas.openxmlformats.org/drawingml/2006/chartDrawing">${anc}<cdr:sp macro="" textlink=""><cdr:nvSpPr><cdr:cNvPr id="${id++}" name="Texto"/><cdr:cNvSpPr txBox="1"/></cdr:nvSpPr>` +
+        `<cdr:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></cdr:spPr>` +
+        `<cdr:txBody><a:bodyPr vertOverflow="overflow" horzOverflow="overflow" wrap="none" lIns="0" tIns="0" rIns="0" bIns="0" rtlCol="0"/><a:lstStyle/><a:p><a:pPr algn="${s.align || 'ctr'}"/><a:r><a:rPr lang="es-CL" sz="${s.sz * 100}"${s.b ? ' b="1"' : ''}${s.i ? ' i="1"' : ''}><a:solidFill><a:srgbClr val="${s.color}"/></a:solidFill><a:latin typeface="Segoe UI"/><a:cs typeface="Segoe UI"/></a:rPr><a:t>${esc(s.text)}</a:t></a:r></a:p></cdr:txBody></cdr:sp></cdr:relSizeAnchor>`;
+    }).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:userShapes xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${body}</c:userShapes>`;
+  }
+
+  /* Dibujo de hoja: anclas de gráficos y cuadros de texto */
+  function sheetDrawing(anchors) {
+    let id = 2, rid = 1;
+    const body = anchors.map(a => {
+      if (a.type === 'chart') {
+        a.rid = 'rId' + (rid++);
+        return `<xdr:twoCellAnchor editAs="oneCell"><xdr:from><xdr:col>${a.c1}</xdr:col><xdr:colOff>${Math.round((a.c1Off || 0) * EMU)}</xdr:colOff><xdr:row>${a.r1}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:to><xdr:col>${a.c2}</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>${a.r2}</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:to>` +
+          `<xdr:graphicFrame macro=""><xdr:nvGraphicFramePr><xdr:cNvPr id="${id}" name="Gráfico ${id++ - 1}"/><xdr:cNvGraphicFramePr/></xdr:nvGraphicFramePr><xdr:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/></xdr:xfrm>` +
+          `<a:graphic><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="http://schemas.openxmlformats.org/drawingml/2006/chart" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" r:id="${a.rid}"/></a:graphicData></a:graphic></xdr:graphicFrame><xdr:clientData/></xdr:twoCellAnchor>`;
+      }
+      // cuadro de texto: oneCellAnchor
+      return `<xdr:oneCellAnchor><xdr:from><xdr:col>${a.c}</xdr:col><xdr:colOff>${Math.round(a.cOff * EMU)}</xdr:colOff><xdr:row>${a.r}</xdr:row><xdr:rowOff>${Math.round(a.rOff * EMU)}</xdr:rowOff></xdr:from><xdr:ext cx="${Math.round(a.w * EMU)}" cy="${Math.round(a.h * EMU)}"/>` +
+        `<xdr:sp macro="" textlink=""><xdr:nvSpPr><xdr:cNvPr id="${id++}" name="Texto ${id}"/><xdr:cNvSpPr txBox="1"/></xdr:nvSpPr><xdr:spPr><a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln></xdr:spPr>` +
+        `<xdr:txBody><a:bodyPr vertOverflow="clip" horzOverflow="clip" wrap="square" rtlCol="0" anchor="t"/><a:lstStyle/><a:p><a:pPr algn="ctr"/><a:r><a:rPr lang="es-CL" sz="${a.sz * 100}"><a:solidFill><a:srgbClr val="${a.color}"/></a:solidFill><a:latin typeface="Segoe UI"/><a:cs typeface="Segoe UI"/></a:rPr><a:t>${esc(a.text)}</a:t></a:r></a:p></xdr:txBody></xdr:sp><xdr:clientData/></xdr:oneCellAnchor>`;
+    }).join('');
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<xdr:wsDr xmlns:xdr="http://schemas.openxmlformats.org/drawingml/2006/spreadsheetDrawing" xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main">${body}</xdr:wsDr>`;
+  }
+
+
+  /* Semanal: zonas (2 columnas apiladas en 100%) + línea del promedio con marcadores.
+     o = { cat:{f,vals}, zones:[{name,color,f,vals}x2], line:{name,f,vals,pts:[{idx,color,pos}]}, lblFmt, axFmt, min, max, unit, reverse, crossesAt, catLblPos, plot:{x,y,w,h}, border } */
+  function weeklyChart(o) {
+    const cat = `<c:cat>${strCache(o.cat.f, o.cat.vals)}</c:cat>`;
+    const zs = o.zones.map((z, i) => `<c:ser><c:idx val="${i}"/><c:order val="${i}"/><c:tx><c:v>${esc(z.name)}</c:v></c:tx><c:spPr><a:solidFill><a:srgbClr val="${z.color}"/></a:solidFill>${noLine}</c:spPr><c:invertIfNegative val="0"/>${cat}<c:val>${numCache(z.f, z.vals)}</c:val></c:ser>`).join('');
+    const L = o.line;
+    const dpt = L.pts.map(p => `<c:dPt><c:idx val="${p.idx}"/><c:marker><c:spPr><a:solidFill><a:srgbClr val="${p.color}"/></a:solidFill><a:ln w="28575"><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill></a:ln></c:spPr></c:marker><c:bubble3D val="0"/></c:dPt>`).join('');
+    const lbl = L.pts.map(p => `<c:dLbl><c:idx val="${p.idx}"/><c:numFmt formatCode="${esc(o.lblFmt)}" sourceLinked="0"/><c:spPr><a:noFill/>${noLine}</c:spPr><c:txPr><a:bodyPr wrap="none"/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="900" b="1"><a:solidFill><a:srgbClr val="${p.color}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr><c:dLblPos val="${p.pos}"/>${flags(1)}</c:dLbl>`).join('');
+    const line = `<c:ser><c:idx val="2"/><c:order val="2"/><c:tx><c:v>${esc(L.name)}</c:v></c:tx><c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="${L.color}"/></a:solidFill></a:ln></c:spPr>` +
+      `<c:marker><c:symbol val="circle"/><c:size val="9"/><c:spPr><a:ln w="28575"><a:solidFill><a:srgbClr val="${L.color}"/></a:solidFill></a:ln></c:spPr></c:marker>${dpt}` +
+      `<c:dLbls>${lbl}<c:numFmt formatCode="${esc(o.lblFmt)}" sourceLinked="0"/><c:spPr><a:noFill/>${noLine}</c:spPr>${flags(0)}<c:showLeaderLines val="0"/></c:dLbls>` +
+      `${cat}<c:val>${numCache(L.f, L.vals)}</c:val><c:smooth val="0"/></c:ser>`;
+    const tx = (sz, color) => `<c:txPr><a:bodyPr/><a:lstStyle/><a:p><a:pPr><a:defRPr sz="${sz}"><a:solidFill><a:srgbClr val="${color}"/></a:solidFill></a:defRPr></a:pPr><a:endParaRPr lang="es-CL"/></a:p></c:txPr>`;
+    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<c:chartSpace ${NS_C}><c:date1904 val="0"/><c:lang val="es-CL"/><c:roundedCorners val="0"/>` +
+      `<c:chart><c:autoTitleDeleted val="1"/><c:plotArea>${layout(Object.assign({ inner: true }, o.plot))}` +
+      `<c:barChart><c:barDir val="col"/><c:grouping val="clustered"/><c:varyColors val="0"/>${zs}<c:gapWidth val="0"/><c:overlap val="100"/><c:axId val="600000001"/><c:axId val="600000002"/></c:barChart>` +
+      `<c:lineChart><c:grouping val="standard"/><c:varyColors val="0"/>${line}<c:marker val="1"/><c:axId val="600000001"/><c:axId val="600000002"/></c:lineChart>` +
+      `<c:catAx><c:axId val="600000001"/><c:scaling><c:orientation val="minMax"/></c:scaling><c:delete val="0"/><c:axPos val="b"/><c:numFmt formatCode="General" sourceLinked="1"/><c:majorTickMark val="none"/><c:minorTickMark val="none"/><c:tickLblPos val="${o.catLblPos}"/>` +
+      `<c:spPr><a:ln w="19050"><a:solidFill><a:srgbClr val="5F5E5A"/></a:solidFill><a:prstDash val="dash"/></a:ln></c:spPr><c:crossAx val="600000002"/><c:crossesAt val="${o.crossesAt}"/><c:auto val="1"/><c:lblAlgn val="ctr"/><c:lblOffset val="100"/><c:noMultiLvlLbl val="0"/></c:catAx>` +
+      `<c:valAx><c:axId val="600000002"/><c:scaling><c:orientation val="${o.reverse ? 'maxMin' : 'minMax'}"/><c:max val="${o.max}"/><c:min val="${o.min}"/></c:scaling><c:delete val="0"/><c:axPos val="l"/><c:numFmt formatCode="${esc(o.axFmt)}" sourceLinked="0"/><c:majorTickMark val="out"/><c:minorTickMark val="none"/><c:tickLblPos val="low"/>` +
+      `<c:spPr><a:noFill/>${noLine}</c:spPr><c:crossAx val="600000001"/><c:crosses val="autoZero"/><c:crossBetween val="between"/><c:majorUnit val="${o.unit}"/></c:valAx>` +
+      `<c:spPr><a:noFill/>${noLine}</c:spPr></c:plotArea><c:plotVisOnly val="0"/><c:dispBlanksAs val="gap"/>` +
+      `<c:extLst><c:ext uri="{56B9EC1D-385E-4148-901F-78D8002777C0}" xmlns:c16r3="http://schemas.microsoft.com/office/drawing/2017/03/chart"><c16r3:dataDisplayOptions16><c16r3:dispNaAsBlank val="1"/></c16r3:dataDisplayOptions16></c:ext></c:extLst></c:chart>` +
+      `<c:spPr><a:solidFill><a:srgbClr val="FFFFFF"/></a:solidFill><a:ln><a:solidFill><a:srgbClr val="${o.border}"/></a:solidFill></a:ln></c:spPr>${fontTx}` +
+      (o.userShapes ? '<c:userShapes r:id="rId1"/>' : '') + '</c:chartSpace>';
+  }
+  R.charts = { weeklyChart, barChart, userShapes, sheetDrawing, rich, strCache, numCache, layout, flags, noLine, fontTx, NS_C, f6, esc };
+})(window.RELIX = window.RELIX || {});
+
+</script>
+<script>
+/* Generador RELIX · port a JavaScript de generar_por_dia.ps1 (etapa 1: Datos Hoja1 + tablas de Análisis por día) */
+(function (R) {
+  'use strict';
+  const X = R.xlsx;
+  const C = { DEEP: '153A4A', TEAL: '1F6E80', SOFT: 'E8F1F4', LINE: 'CDDBE1', GREEN: '278C5C', RED: 'CD4034', GRAY: '8C969B', TXT: '283036', WHITE: 'FFFFFF', ZEBRA: 'F7FAFB', DIM: 'AFB7BC', PARAM: 'FFF2CC', BLUE: '0000FF' };
+  const FONT = 'Segoe UI';
+  const BASE = { font: { name: FONT, sz: 10, color: C.TXT } };
+  const W = w => w + 0.6328125; // ColumnWidth de Excel -> ancho guardado en el archivo
+  const thin = color => ({ style: 'thin', color });
+  class UserError extends Error { }
+
+  const DIAS = ['domingo', 'lunes', 'martes', 'miércoles', 'jueves', 'viernes', 'sábado'];
+  const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'];
+  const oaDate = v => new Date(Date.UTC(1899, 11, 30) + Math.round(v) * 86400000);
+  const pad2 = n => String(n).padStart(2, '0');
+  function isoWeek(d) { const t = new Date(Date.UTC(d.getUTCFullYear(), d.getUTCMonth(), d.getUTCDate())); const day = t.getUTCDay() || 7; t.setUTCDate(t.getUTCDate() + 4 - day); const y0 = new Date(Date.UTC(t.getUTCFullYear(), 0, 1)); return Math.ceil(((t - y0) / 86400000 + 1) / 7); }
+  // ROUND de Excel (mitad se aleja de cero, tolera ruido de coma flotante)
+  function xround(x) { const s = x < 0 ? -1 : 1; const a = Math.round(Math.abs(x) * 1e9) / 1e9; return (s * Math.floor(a + 0.5)) || 0; }
+  const isNum = v => typeof v === 'number' && isFinite(v);
+
+  const INDDEF = [
+    { s: 'L · Llegada', c: 'L', t: 'L · Desviación de llegada', n: '(−) llegada anticipada · (+) llegada tardía · ideal 08:40', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas llegaron a las 08:40 o antes"', favJs: v => v <= 0 },
+    { s: 'M · Documental / charla', c: 'M', t: 'M · Preparación documental / charla', n: 'Tiempo desde la llegada hasta tener el equipo Relix disponible · máx. 30 min', crit: `"<="&'Datos Hoja1'!$F$2`, fav: `{v}<='Datos Hoja1'!$F$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos"', favJs: (v, p) => v <= p.maxDoc },
+    { s: 'N · Inicio de trabajo', c: 'N', t: 'N · Desviación de inicio de trabajo', n: '(−) inicio anticipado · (+) inicio tardío · ideal 09:20', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas iniciaron a las 09:20 o antes"', favJs: v => v <= 0 },
+    { s: 'O · Preparación real', c: 'O', t: 'O · Tiempo real de preparación', n: 'Preparación = Inicio − Llegada · máximo 30 min · el paréntesis en Inicio es la diferencia con 09:20', crit: `"<="&'Datos Hoja1'!$H$2`, fav: `{v}<='Datos Hoja1'!$H$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos (llegada → inicio)"', favJs: (v, p) => v <= p.maxPrep },
+    { s: 'P · Excavadora', c: 'P', t: 'P · Retraso excavadora', n: '(−) excavadora retrasada respecto del equipo Relix · (+) llegada anticipada', crit: '">=0"', fav: '{v}>=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MIN', lec: '" frentes sin retraso por excavadora"', favJs: v => v >= 0 },
+    { s: 'Q · Bloqueo', c: 'Q', t: 'Q · Retraso bloqueo', n: '(−) bloqueo retrasado respecto del equipo Relix · (+) bloqueo anticipado', crit: '">=0"', fav: '{v}>=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MIN', lec: '" frentes sin retraso por bloqueo"', favJs: v => v >= 0 }
+  ];
+  const HM = r => `IF(ISNUMBER(${r}),IF(${r}<0,"-","")&TEXT(ABS(${r})/1440,"h:mm"),IF(ISTEXT(${r}),${r},"N/A"))`;
+  const tick = () => new Promise(r => setTimeout(r, 0));
+
+  function box(rg) { rg.border('all', thin(C.LINE)); for (const e of ['left', 'top', 'bottom', 'right']) rg.border(e, thin(C.TEAL)); return rg; }
+
+  async function build(buf, onProgress) {
+    const say = async t => { if (onProgress) onProgress(t); await tick(); };
+    await say('Leyendo el archivo');
+    let book;
+    try { book = await X.readWorkbook(buf); } catch (e) { throw new UserError('No se pudo leer el archivo. Revisa que sea un Excel .xlsx o .xlsm y que no esté dañado ni protegido con contraseña. (Los .xls antiguos hay que abrirlos en Excel y guardarlos como .xlsx).'); }
+    const s1 = await book.sheet('Hoja1');
+    if (!s1) throw new UserError(`El archivo no tiene una hoja llamada "Hoja1". Hojas encontradas: ${book.sheetNames.join(', ')}.`);
+    const chk = [{ c: 2, L: 'B', k: 'fecha', n: 'Fecha' }, { c: 4, L: 'D', k: 'cuadrilla', n: 'Cuadrilla' }, { c: 5, L: 'E', k: 'llegada', n: 'Llegada al punto' }, { c: 9, L: 'I', k: 'inicio', n: 'Inicio Trabajos' }];
+    const bad = chk.filter(h => !s1.text(5, h.c).toLowerCase().includes(h.k)).map(h => `${h.L}5 debería decir "${h.n}" (dice "${s1.text(5, h.c)}")`);
+    if (bad.length) throw new UserError('Hoja1 no tiene el formato esperado (encabezados en la fila 5). ' + bad.join('; ') + '.');
+    const has = (r, c) => { const v = s1.get(r, c); return v !== null && v !== ''; };
+    let lastRow = 0; for (let r = s1.maxRow; r >= 1; r--) { if (has(r, 1) || has(r, 2)) { lastRow = r; break; } }
+    if (lastRow < 6) throw new UserError('Hoja1 no tiene registros (los datos deben empezar en la fila 6).');
+    let nDates = 0; for (let r = 6; r <= lastRow; r++) if (isNum(s1.get(r, 2))) nDates++;
+    if (!nDates) throw new UserError('No se encontraron fechas válidas en la columna B (Fecha) de Hoja1. Las fechas deben ser fechas de Excel, no texto.');
+
+    const wb = new X.Workbook();
+    const an = wb.add('Análisis por día', BASE);
+    const dt = wb.add('Datos Hoja1', BASE);
+    const P = { lleg: (8 * 60 + 40) / 1440, ini: (9 * 60 + 20) / 1440, maxDoc: 30, maxPrep: 30 };
+
+    // ================= DATOS =================
+    dt.R('A1').v1('Copia de Hoja1 (A:K) · columnas L:Q recalculadas en minutos').font({ b: true, sz: 12 });
+    dt.R('A2').v1('Llegada ideal'); dt.R('B2').v1(P.lleg); dt.R('C2').v1('Inicio ideal'); dt.R('D2').v1(P.ini);
+    dt.R('E2').v1('Máx. documental (min)'); dt.R('F2').v1(P.maxDoc); dt.R('G2').v1('Máx. preparación real (min)'); dt.R('H2').v1(P.maxPrep);
+    for (const a of ['B2', 'D2', 'F2', 'H2']) dt.R(a).fill(C.PARAM).font({ color: C.BLUE });
+    dt.R('B2').numFmt('hh:mm'); dt.R('D2').numFmt('hh:mm');
+    dt.R('I2').v1('Valores de Hoja1 (L4, N4, M4). Editables.').font({ i: true });
+    // valores + formatos numéricos de Hoja1 A5:K(lastRow) -> A4
+    const D = {}; // D[row][col] valores de Datos
+    for (let sr = 5; sr <= lastRow; sr++) {
+      const r = sr - 1; D[r] = {};
+      for (let c = 1; c <= 11; c++) {
+        let v = s1.get(sr, c); if (v && typeof v === 'object') v = v.error; if (v === '') v = null;
+        D[r][c] = v;
+        const f = s1.fmt(sr, c);
+        const cell = dt.cell(r, c); cell.v = v;
+        if (f.id || (f.code && f.code !== 'General')) { cell.st.numFmtId = f.id; cell.st.numFmt = f.code; }
+      }
+    }
+    const dFirst = 5, dLast = 4 + (lastRow - 5);
+    const hdrs = ['Desviación Llegada (min)', 'Tiempo preparación documental / charla (min)', 'Desviación Inicio Trabajo (min)', 'Tiempo Real de Preparación (min)', 'Retraso Excavadora (min)', 'Retraso Bloqueo (min)'];
+    hdrs.forEach((h, i) => { dt.cell(4, 12 + i).v = h; });
+    dt.R('A4:Q4').font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ wrap: true, v: 'center', h: 'center' });
+    dt.rowH[4] = 48;
+    dt.R(`A4:Q${dLast}`).border('all', thin(C.LINE));
+    const dw = { A: 5, B: 11, C: 30, D: 18, E: 10, F: 10, G: 12, H: 12, I: 10, J: 18, K: 40, L: 11, M: 14, N: 11, O: 12, P: 11, Q: 11 };
+    for (const k in dw) dt.setColWidth(X.colNum(k), W(dw[k]));
+    dt.R(`L${dFirst}:Q${dLast}`).align({ h: 'center' });
+    dt.R(`B${dFirst}:B${dLast}`).numFmt('dd-mm-yyyy');
+
+    // agrupar por fecha (orden de aparición) y detectar duplicados exactos
+    const days = new Map(); const dups = new Map(); const seen = new Set();
+    const sigTxt = (r, c) => { const v = D[r][c]; if (v == null) return ''; if (isNum(v)) return c === 2 ? String(Math.round(v)) : (c >= 5 && c <= 9 ? 't' + Math.round(v * 1440) : String(v)); return String(v); };
+    for (let r = dFirst; r <= dLast; r++) {
+      const v = D[r][2];
+      if (isNum(v)) {
+        const k = String(Math.round(v));
+        if (!days.has(k)) { days.set(k, []); dups.set(k, []); }
+        const sig = [2, 3, 4, 5, 6, 7, 8, 9, 10, 11].map(c => sigTxt(r, c)).join('|');
+        if (seen.has(sig)) dups.get(k).push(D[r][1] == null ? '' : String(D[r][1])); else { seen.add(sig); days.get(k).push(r); }
+      }
+    }
+    const kept = new Set(); for (const rs of days.values()) rs.forEach(r => kept.add(r));
+    dt.cell(4, 18).v = 'Registro duplicado'; dt.R('R4').font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ wrap: true });
+    const isDup = {}; const reing = {};
+    for (let r = dFirst; r <= dLast; r++) {
+      isDup[r] = !kept.has(r) && isNum(D[r][2]);
+      dt.cell(r, 18).v = isDup[r] ? 'Sí' : 'No';
+      if (isDup[r]) dt.R(`A${r}:R${r}`).font({ color: C.GRAY });
+    }
+    dt.R(`R${dFirst}:R${dLast}`).align({ h: 'center' });
+    dt.cell(4, 19).v = 'Reingreso (2° registro del día)'; dt.R('S4').font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ wrap: true }); dt.setColWidth(19, W(14));
+    for (let r = dFirst; r <= dLast; r++) reing[r] = false;
+    for (const rs of days.values()) { const occ = new Set(); for (const r of rs) { const nm = D[r][4] == null ? '' : String(D[r][4]); if (occ.has(nm)) reing[r] = true; else occ.add(nm); } }
+    for (let r = dFirst; r <= dLast; r++) { dt.cell(r, 19).v = reing[r] ? 'Sí' : 'No'; }
+    dt.R(`S${dFirst}:S${dLast}`).align({ h: 'center' });
+    // L:Q (fórmulas + valor calculado)
+    const V = {}; // V[row][letra]
+    const num = (r, c) => isNum(D[r][c]) ? D[r][c] : null;
+    for (let r = dFirst; r <= dLast; r++) {
+      const E = num(r, 5), F = num(r, 6), G = num(r, 7), H = num(r, 8), I = num(r, 9);
+      const v = {
+        L: reing[r] ? 'Reingreso' : (E != null ? xround((E - P.lleg) * 1440) : 'N/A'),
+        M: (G != null && E != null) ? xround((G - E) * 1440) : 'N/A',
+        N: reing[r] ? 'Reingreso' : (I != null ? xround((I - P.ini) * 1440) : 'N/A'),
+        O: (I != null && E != null) ? xround((I - E) * 1440) : 'N/A',
+        P: (G != null && H != null) ? xround((G - H) * 1440) : 'N/A',
+        Q: (G != null && F != null) ? xround((G - F) * 1440) : 'N/A'
+      };
+      V[r] = v;
+      const fm = {
+        L: `IF($S${r}="Sí","Reingreso",IF(ISNUMBER(E${r}),ROUND((E${r}-$B$2)*1440,0),"N/A"))`,
+        M: `IF(AND(ISNUMBER(G${r}),ISNUMBER(E${r})),ROUND((G${r}-E${r})*1440,0),"N/A")`,
+        N: `IF($S${r}="Sí","Reingreso",IF(ISNUMBER(I${r}),ROUND((I${r}-$D$2)*1440,0),"N/A"))`,
+        O: `IF(AND(ISNUMBER(I${r}),ISNUMBER(E${r})),ROUND((I${r}-E${r})*1440,0),"N/A")`,
+        P: `IF(AND(ISNUMBER(G${r}),ISNUMBER(H${r})),ROUND((G${r}-H${r})*1440,0),"N/A")`,
+        Q: `IF(AND(ISNUMBER(G${r}),ISNUMBER(F${r})),ROUND((G${r}-F${r})*1440,0),"N/A")`
+      };
+      ['L', 'M', 'N', 'O', 'P', 'Q'].forEach((L, i) => { const x = dt.cell(r, 12 + i); x.f = fm[L]; x.v = v[L]; });
+    }
+    dt.view.grid = false;
+    const DUP = `'Datos Hoja1'!$R$${dFirst}:$R$${dLast}`;
+    const txt = (r, c) => D[r][c] == null ? '' : String(D[r][c]);
+
+    // ================= ANÁLISIS =================
+    an.view = { grid: false, zoom: 90 };
+    const aw = { A: 2, B: 22, C: 13, D: 19, E: 10, F: 10, G: 10, H: 10, I: 10, J: 3, K: 22, L: 13, M: 19, N: 12, O: 19, P: 14, Q: 14, R: 14, S: 2 };
+    for (const k in aw) an.setColWidth(X.colNum(k), W(aw[k]));
+    for (let c = 21; c <= 26; c++) { an.setColWidth(c, W(8)); an.colStyle[c] = { font: { name: FONT, sz: 10, color: C.GRAY } }; an.hidden.add(c); }
+
+    an.R('B1').v1('DESVIACIONES OPERACIONALES POR DÍA').font({ sz: 20, b: true, color: C.DEEP });
+    an.R('B2').v1('Fuente: Hoja1 · columnas L a Q · un bloque por día con el análisis de cada columna. Tablas en H:min, gráficos en minutos.').font({ color: C.GRAY });
+    an.rowH[1] = 34;
+
+    // ---- Vista general ----
+    const r0 = 4;
+    an.R(`B${r0}`).v1('VISTA GENERAL').font({ b: true, color: C.TEAL, sz: 11 }); an.rowH[r0] = 16.5;
+    const hdrCells = { B: 'Día', C: 'Registros', D: 'Llegada (L)', E: 'Docum. (M)', F: 'Inicio (N)', G: 'Prep. (O)', H: 'Excav. (P)', I: 'Bloqueo (Q)', K: 'Inicio a tiempo' };
+    for (const k in hdrCells) an.R(`${k}${r0 + 1}`).v1(hdrCells[k]);
+    an.R(`B${r0 + 1}:K${r0 + 1}`).font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ h: 'center', wrap: true });
+    an.rowH[r0 + 1] = 30;
+    let rr = r0 + 2;
+    const DB = `'Datos Hoja1'!$B$${dFirst}:$B$${dLast}`;
+    for (const dk of days.keys()) {
+      an.R(`B${rr}`).v1(+dk).numFmt('dddd dd-mm');
+      an.R(`C${rr}`).formula(`COUNTIFS(${DB},B${rr},${DUP},"No")`);
+      const map = { D: 'L', E: 'M', F: 'N', G: 'O', H: 'P', I: 'Q' };
+      for (const k in map) { const dc = map[k]; const rgx = `'Datos Hoja1'!$${dc}$${dFirst}:$${dc}$${dLast}`; an.R(`${k}${rr}`).formula(`IFERROR(${HM(`ROUND(AVERAGEIFS(${rgx},${DB},$B${rr},${DUP},"No"),0)`)},"N/A")`); }
+      const NR = `'Datos Hoja1'!$N$${dFirst}:$N$${dLast}`;
+      an.R(`K${rr}`).formula(`IFERROR(COUNTIFS(${DB},$B${rr},${NR},"<=0",${DUP},"No")/C${rr},0)`).numFmt('0%');
+      rr++;
+    }
+    const vEnd = rr - 1;
+    an.R(`B${r0 + 2}:K${vEnd}`).align({ h: 'center' });
+    an.R(`B${r0 + 2}:B${vEnd}`).align({ h: 'left', indent: 1 });
+    box(an.R(`B${r0 + 1}:K${vEnd}`));
+    an.R(`K${r0 + 2}:K${vEnd}`).cfDataBar(C.GREEN, 0, 1);
+    an.R(`B${r0 + 2}:K${vEnd}`).rowHeight(20);
+    an.R(`B${vEnd + 1}`).v1('Promedios del día en H:min. Signos como en Hoja1: en L y N (−) es anticipado; en P y Q (−) es espera por excavadora / bloqueo.').font({ i: true, color: C.GRAY, sz: 9 });
+
+    // ---- Bloques por día ----
+    let row = vEnd + 4;
+    const chartJobs = []; const dayInfo = [];
+    let dayNo = 0;
+    for (const [dk, rows] of days) {
+      dayNo++;
+      const date = oaDate(+dk);
+      await say(`Armando día ${dayNo} de ${days.size} (${DIAS[date.getUTCDay()]} ${pad2(date.getUTCDate())}-${pad2(date.getUTCMonth() + 1)})`);
+      const n = rows.length; const PSPACE = n + 8;
+      const dayName = `${DIAS[date.getUTCDay()]} ${date.getUTCDate()} de ${MESES[date.getUTCMonth()]} ${date.getUTCFullYear()}`;
+      an.R(`B${row}:R${row}`).merge().v1('  ' + dayName.toUpperCase()).fill(C.DEEP).font({ color: C.WHITE, b: true, sz: 16 }).align({ v: 'center' });
+      an.rowH[row] = 36;
+      an.R(`B${row + 1}:R${row + 1}`).fill(C.TEAL); an.rowH[row + 1] = 4;
+      const cuadList = rows.map(r => txt(r, 4)).join(' · ');
+      const dl = dups.get(dk); const dupTxt = dl.length ? `  ·  Se omitieron ${dl.length} registros duplicados (N° ${dl.join(', ')})` : '';
+      an.R(`B${row + 2}`).v1(`${n} registros: ${cuadList}${dupTxt}`).font({ color: C.GRAY, i: true });
+      let sh = row + 4;
+      an.R(`B${sh}`).v1('RESUMEN DEL DÍA').font({ b: true, color: C.TEAL, sz: 11 }); an.rowH[sh] = 16.5;
+      sh++;
+      an.R(`B${sh}`).v1('Indicador'); an.R(`C${sh}`).v1('Promedio'); an.R(`D${sh}`).v1('En meta'); an.R(`E${sh}`).v1('% en meta');
+      an.R(`F${sh}:I${sh}`).merge().v1('Mayor desvío');
+      an.R(`J${sh}:R${sh}`).merge().v1('Lectura');
+      an.R(`B${sh}:R${sh}`).font({ b: true, color: C.DEEP }).fill(C.SOFT).align({ h: 'center' }).border('bottom', { style: 'medium', color: C.TEAL });
+      const sumFirst = sh + 1; const panelStart = sumFirst + 6 + 2;
+
+      for (let ii = 0; ii < 6; ii++) {
+        const indi = INDDEF[ii]; const side = ii % 2; const prow = Math.floor(ii / 2);
+        const p = panelStart + prow * PSPACE;
+        let cN, colHM, cE, chL, chR, hV, hF, hB;
+        if (side === 0) { cN = 'B'; colHM = 'C'; cE = 'D'; chL = 'E'; chR = 'I'; hV = 'U'; hF = 'V'; hB = 'W'; } else { cN = 'K'; colHM = 'L'; cE = 'M'; chL = 'N'; chR = 'R'; hV = 'X'; hF = 'Y'; hB = 'Z'; }
+        let cX = null, cLl = null;
+        if (indi.c === 'O') { if (side === 0) { cLl = 'C'; cX = 'D'; colHM = 'E'; cE = 'F'; chL = 'G'; } else { cLl = 'L'; cX = 'M'; colHM = 'N'; cE = 'O'; chL = 'P'; } }
+        const c2 = cLl || colHM;
+        an.R(`${cN}${p}:${chR}${p}`).merge().v1(indi.t).font({ b: true, sz: 12, color: C.DEEP }).fill(C.SOFT).align({ indent: 1 }).border('left', { style: 'thick', color: C.TEAL });
+        an.rowH[p] = 24;
+        an.R(`${cN}${p + 1}:${chR}${p + 1}`).merge().v1(indi.n).font({ sz: 9, color: C.GRAY, i: true }).align({ indent: 1 });
+        const th = p + 2;
+        an.R(`${cN}${th}`).v1('Cuadrilla'); an.R(`${colHM}${th}`).v1('H:min'); an.R(`${cE}${th}`).v1('Estado');
+        an.R(`${cN}${th}:${cE}${th}`).font({ b: true, color: C.WHITE }).fill(C.TEAL).align({ h: 'center' });
+        an.R(`${hV}${th}`).v1('min'); an.R(`${hF}${th}`).v1('fav'); an.R(`${hB}${th}`).v1('desf');
+        const first = th + 1, last = th + n;
+        const numRows = rows.filter(r => isNum(V[r][indi.c])); const naRows = rows.filter(r => !isNum(V[r][indi.c]));
+        const ordRows = numRows.concat(naRows); const nNum = numRows.length;
+        for (let k = 0; k < n; k++) {
+          const r2 = first + k; const src = ordRows[k];
+          an.R(`${cN}${r2}`).formula(`'Datos Hoja1'!$D$${src}&IF('Datos Hoja1'!$S$${src}="Sí"," (2)","")`);
+          an.R(`${hV}${r2}`).formula(`'Datos Hoja1'!$${indi.c}$${src}`);
+          an.R(`${colHM}${r2}`).formula(HM(`${hV}${r2}`));
+          const fv = indi.fav.replace('{v}', `${hV}${r2}`);
+          an.R(`${cE}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},"${indi.ok}","${indi.bad}"),IF(${hV}${r2}="Reingreso","— Reingreso","— No aplica"))`);
+          an.R(`${hF}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},ABS(${hV}${r2}),NA()),NA())`);
+          an.R(`${hB}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},NA(),ABS(${hV}${r2})),NA())`);
+          if (cX) {
+            const eref = `'Datos Hoja1'!$E$${src}`, iref = `'Datos Hoja1'!$I$${src}`, nref = `'Datos Hoja1'!$N$${src}`;
+            an.R(`${cLl}${r2}`).formula(`IF(ISNUMBER(${eref}),TEXT(${eref},"hh:mm"),"N/A")`);
+            an.R(`${cX}${r2}`).formula(`IF(ISNUMBER(${iref}),TEXT(${iref},"hh:mm")&IF(ISNUMBER(${nref}),"  ("&IF(${nref}>0,"+",IF(${nref}<0,"-",""))&TEXT(ABS(${nref})/1440,"h:mm")&")",""),"N/A")`);
+          }
+          if (k % 2 === 1) an.R(`${cN}${r2}:${cE}${r2}`).fill(C.ZEBRA);
+        }
+        if (cX) {
+          an.R(`${cLl}${th}`).v1('Llegada'); an.R(`${cX}${th}`).v1('Inicio'); an.R(`${colHM}${th}`).v1('Preparación');
+          an.R(`${colHM}${first}:${colHM}${last}`).font({ b: true });
+        }
+        box(an.R(`${cN}${th}:${cE}${last}`));
+        an.R(`${cN}${first}:${cE}${last}`).border('bottom', thin(C.LINE));
+        an.R(`${c2}${first}:${cE}${last}`).align({ h: 'center' });
+        an.R(`${cN}${first}:${cN}${last}`).align({ indent: 1 });
+        an.R(`${cE}${first}:${cE}${last}`).cfBeginsWith([{ text: '✔', dxf: { color: C.GREEN, b: true } }, { text: '✖', dxf: { color: C.RED, b: true } }, { text: '—', dxf: { color: C.GRAY } }]);
+        if (nNum < n) an.R(`${cN}${first + nNum}:${cE}${last}`).font({ color: C.DIM, i: true });
+        // estadísticas
+        const st = p + n + 4;
+        const VR = `$${hV}$${first}:$${hV}$${last}`;
+        an.R(`${cN}${st}`).v1('Promedio');
+        an.R(`${colHM}${st}`).formula(`IFERROR(${HM(`ROUND(AVERAGE(${VR}),0)`)},"N/A")`);
+        const avgX = `ROUND(AVERAGE(${VR}),0)`; const fvA = indi.fav.replace('{v}', avgX);
+        an.R(`${cE}${st}`).formula(`IF(COUNT(${VR})=0,"",IF(${fvA},"${indi.ok}","${indi.bad}"))`)
+          .cfBeginsWith([{ text: '✔', dxf: { color: C.GREEN } }, { text: '✖', dxf: { color: C.RED } }]);
+        an.R(`${cN}${st + 1}`).v1('En meta');
+        const crit = indi.crit;
+        an.R(`${colHM}${st + 1}`).formula(`IF(COUNT(${VR})=0,"N/A",COUNTIF(${VR},${crit})&" de "&COUNT(${VR}))`);
+        an.R(`${cE}${st + 1}`).formula(`IF(COUNT(${VR})=0,"",COUNTIF(${VR},${crit})/COUNT(${VR}))`).numFmt('0%');
+        if (cX) {
+          const nList = ordRows.map(s => `'Datos Hoja1'!$N$${s}`).join(','), eList = ordRows.map(s => `'Datos Hoja1'!$E$${s}`).join(','), iList = ordRows.map(s => `'Datos Hoja1'!$I$${s}`).join(',');
+          const nAvg = `ROUND(AVERAGE(${nList}),0)`;
+          an.R(`${cLl}${st}`).formula(`IFERROR(TEXT(AVERAGE(${eList}),"hh:mm"),"N/A")`);
+          an.R(`${cX}${st}`).formula(`IFERROR(TEXT(AVERAGE(${iList}),"hh:mm")&"  ("&IF(${nAvg}>0,"+",IF(${nAvg}<0,"-",""))&TEXT(ABS(${nAvg})/1440,"h:mm")&")","N/A")`);
+          const f1 = an.peek(st + 1, X.colNum(colHM)).f; an.peek(st + 1, X.colNum(colHM)).f = null;
+          an.R(`${cLl}${st + 1}:${colHM}${st + 1}`).merge(); an.R(`${cLl}${st + 1}`).formula(f1);
+        }
+        an.R(`${cN}${st + 2}`).v1('Mayor desvío');
+        const mx = `${indi.worst}(${VR})`;
+        an.R(`${c2}${st + 2}:${cE}${st + 2}`).merge();
+        an.R(`${c2}${st + 2}`).formula(`IF(COUNT(${VR})=0,"N/A",IF(COUNTIF(${VR},${crit})=COUNT(${VR}),"Todas en meta ✔",INDEX($${cN}$${first}:$${cN}$${last},MATCH(${mx},${VR},0))&"  ("&${HM(mx)}&")"))`);
+        const stR = an.R(`${cN}${st}:${cE}${st + 2}`);
+        stR.font({ b: true }); an.R(`${c2}${st}:${cE}${st + 2}`).align({ h: 'center' });
+        box(stR); stR.border('top', { style: 'medium', color: C.TEAL });
+        an.R(`${cN}${st}:${cN}${st + 2}`).font({ color: C.TEAL }).align({ indent: 1 });
+
+        // fila del resumen del día
+        const sr = sumFirst + ii;
+        an.R(`B${sr}`).v1(indi.s);
+        an.R(`C${sr}`).formula(`${colHM}${st}`);
+        an.R(`D${sr}`).formula(`${c2}${st + 1}`);
+        an.R(`E${sr}`).formula(`IF(${cE}${st + 1}="","N/A",${cE}${st + 1})`).numFmt('0%');
+        an.R(`F${sr}:I${sr}`).merge(); an.R(`F${sr}`).formula(`${c2}${st + 2}`);
+        let extra = '';
+        if (indi.c === 'P' || indi.c === 'Q') extra = `&IF(COUNTIF(${VR},"<0")>0," · retraso total "&TEXT(-SUMIF(${VR},"<0")/1440,"h:mm"),"")`;
+        an.R(`J${sr}`).formula(`IF(COUNT(${VR})=0,"No aplica este día (sin registros)",COUNTIF(${VR},${crit})&" de "&COUNT(${VR})&${indi.lec}${extra})`);
+        an.R(`A${th}:A${th + n}`).rowHeight(18);
+        chartJobs.push({ top: th, first, last, L: chL, R: chR, cN, hV, hF, hB, c: indi.c, n, nNum, lgOk: indi.lgOk, lgBad: indi.lgBad, meta: indi.c === 'M' ? P.maxDoc : indi.c === 'O' ? P.maxPrep : null, vals: ordRows.map(r => V[r][indi.c]), names: ordRows.map(r => txt(r, 4) + (reing[r] ? ' (2)' : '')), fav: ordRows.map(r => isNum(V[r][indi.c]) ? indi.favJs(V[r][indi.c], P) : null) });
+      }
+      // formato del resumen
+      const sl = sumFirst + 5;
+      for (let q = sumFirst; q <= sl; q++) { an.R(`B${q}:R${q}`).border('bottom', thin(C.LINE)); an.rowH[q] = 20; }
+      an.R(`C${sumFirst}:I${sl}`).align({ h: 'center' });
+      an.R(`B${sumFirst}:B${sl}`).font({ b: true }).align({ indent: 1 });
+      an.R(`J${sumFirst}:J${sl}`).align({ indent: 1 });
+      an.R(`B${sumFirst}:R${sl}`).align({ v: 'center' });
+      box(an.R(`B${sumFirst - 1}:R${sl}`));
+      an.R(`B${sumFirst - 1}:R${sumFirst - 1}`).border('bottom', { style: 'medium', color: C.TEAL });
+      an.R(`J${sumFirst}:R${sl}`).border('insideV', null);
+      an.R(`E${sumFirst}:E${sl}`).cfDataBar(C.GREEN, 0, 1);
+      dayInfo.push({ dk: +dk, date, rows });
+      row = panelStart + 3 * PSPACE + 2;
+    }
+    // ---- Gráficos de barras por panel ----
+    await say('Dibujando gráficos por día');
+    const ptsCol = c => 5.5 * aw[X.colName(c)] + 3.5;   // ancho de columna en puntos (medido en Excel)
+    const LGW = { L: 111, N: 111, M: 167.3, O: 167.3, P: 146.5, Q: 146.5 }; // ancho de la leyenda (pt)
+    an.anchors = [];
+    const SH = `'Análisis por día'!`;
+    for (const j of chartJobs) {
+      const c1 = X.colNum(j.L), c2 = X.colNum(j.R);
+      let Wd = 0; for (let c = c1; c <= c2; c++) Wd += ptsCol(c);
+      const H = (j.n + 1) * 18;
+      if (j.nNum === 0) {
+        const y = H / 2 - 12; const ri = Math.floor(y / 18);
+        an.anchors.push({ type: 'text', c: c1 - 1, cOff: 4, r: j.top - 1 + ri, rOff: y - ri * 18, w: Wd - 4, h: 24, text: 'Sin registros para este indicador en el día (N/A)', sz: 10, color: C.GRAY });
+        continue;
+      }
+      const noSign = j.c === 'M' || j.c === 'O';
+      const favV = j.vals.map((v, i) => isNum(v) && j.fav[i] ? Math.abs(v) : null);
+      const badV = j.vals.map((v, i) => isNum(v) && !j.fav[i] ? Math.abs(v) : null);
+      const lf = [], lb = [];
+      j.vals.forEach((v, i) => {
+        if (!isNum(v)) return; const iv = Math.round(v);
+        const t = noSign ? `${Math.abs(iv)} min` : iv > 0 ? `+${iv} min` : iv < 0 ? `-${-iv} min` : '0 min';
+        (j.fav[i] ? lf : lb).push({ idx: i, text: t });
+      });
+      const abs = j.vals.filter(isNum).map(Math.abs);
+      const mn = Math.min(...abs), mxv = Math.max(...abs);
+      const lowE = Math.min(0, mn); let hiE = Math.max(0, mxv); if (mxv > 0) hiE = Math.max(hiE, 60);
+      const R0 = Math.max(10, hiE - lowE); const fr = 0.30;
+      let sides = (mn < 0 ? 1 : 0) + (mxv > 0 ? 1 : 0); if (sides < 1) sides = 1;
+      const pad = Math.ceil((fr * R0 / (1 - sides * fr)) / 5) * 5;
+      const vmin = Math.floor((lowE - (mn < 0 ? pad : 0)) / 5) * 5;
+      let vmax = Math.ceil((hiE + (mxv > 0 ? pad : 0)) / 5) * 5; if (vmax <= vmin) vmax = vmin + 10;
+      const lgW = LGW[j.c], lgL = Wd - lgW - 4, inW = Wd - 10.5;
+      const v1 = j.vals[0];
+      if (isNum(v1)) {
+        const a = Math.abs(Math.round(v1)); const lab = noSign ? `${a} min` : `+${a} min`; const labW = lab.length * 4.6 + 8;
+        for (let it = 0; it < 20; it++) { const endX = 4 + (Math.abs(v1) - vmin) / (vmax - vmin) * inW + labW; if (endX <= lgL - 8) break; vmax += 5; }
+      }
+      let us = null;
+      if (j.meta != null && j.meta > 0) {
+        const xm = 8 + (j.meta - vmin) / (vmax - vmin) * inW;
+        us = R.charts.userShapes([
+          { type: 'line', x1: xm / Wd, x2: xm / Wd, y1: 14.2 / H, y2: (H - 1.8) / H, color: C.DEEP, w: 1.25 },
+          { type: 'text', x1: (xm - 30) / Wd, x2: (xm + 30) / Wd, y1: 4 / H, y2: 18 / H, text: `máx. ${j.meta}`, sz: 8, b: true, color: C.DEEP }
+        ]);
+      }
+      const xml = R.charts.barChart({
+        cat: { f: `${SH}$${j.cN}$${j.first}:$${j.cN}$${j.last}`, vals: j.names },
+        series: [
+          { name: j.lgOk, color: C.GREEN, f: `${SH}$${j.hF}$${j.first}:$${j.hF}$${j.last}`, vals: favV, labels: lf },
+          { name: j.lgBad, color: C.RED, f: `${SH}$${j.hB}$${j.first}:$${j.hB}$${j.last}`, vals: badV, labels: lb }
+        ],
+        gap: 45, overlap: 100, min: vmin, max: vmax, catLine: C.GRAY,
+        plot: { x: 8 / Wd, y: 18.45 / H, w: (Wd - 10) / Wd, h: (H - 18.45) / H },
+        legend: { x: (Wd - lgW) / Wd, y: 4.05 / H, w: lgW / Wd, h: 19.4 / H },
+        userShapes: !!us
+      });
+      an.anchors.push({ type: 'chart', c1: c1 - 1, r1: j.top - 1, c2: c2, r2: j.last, xml, userShapes: us });
+    }
+
+    // ================= RESUMEN SEMANAL =================
+    await say('Armando resumen semanal');
+    const ws = wb.add('Resumen semanal', BASE); wb.sheets.splice(1, 0, wb.sheets.pop());
+    ws.view = { grid: false, zoom: 90 };
+    const CL = X.colName;
+    const dkeys = [...days.keys()]; const nDays = dkeys.length;
+    const DAB = ['dom', 'lun', 'mar', 'mié', 'jue', 'vie', 'sáb'];
+    const dayLbl = {}; for (const dk of dkeys) { const d = oaDate(+dk); dayLbl[dk] = DAB[d.getUTCDay()] + ' ' + d.getUTCDate(); }
+    const cDay0 = 3, cDayN = 2 + nDays, cSem = 3 + nDays, cCh0 = 4 + nDays, cChN = cCh0 + 5, cEnd = cChN;
+    const stCol0 = cEnd + 3, hpCol0 = stCol0 + nDays + 2;
+    const wsW = { 1: 2, 2: 22 }; for (let j = cDay0; j <= cSem; j++) wsW[j] = 10; for (let j = cCh0; j <= cChN; j++) wsW[j] = 11;
+    for (const c in wsW) ws.setColWidth(+c, W(wsW[c]));
+    for (let c = stCol0; c <= hpCol0 + nDays + 3; c++) { ws.setColWidth(c, 0); ws.hidden.add(c); }
+    const LD = CL(cDayN), LS = CL(cSem), LE = CL(cEnd);
+    const metaV = { L: 0, M: P.maxDoc, N: 0, O: P.maxPrep, P: 0, Q: 0 };
+    // filas de cuadrillas: orden de aparición; repetida el mismo día = "Nombre (2)"
+    const keys = []; const cellMap = new Map(); const keyBase = {};
+    for (const dk of dkeys) {
+      const occ = {};
+      for (const rk of days.get(dk)) {
+        const nm = txt(rk, 4); occ[nm] = (occ[nm] || 0) + 1;
+        const key = occ[nm] > 1 ? `${nm} (${occ[nm]})` : nm; keyBase[key] = nm;
+        if (!keys.includes(key)) { let pos = -1; if (occ[nm] > 1) keys.forEach((k, q) => { if (keyBase[k] === nm) pos = q; }); if (pos >= 0) keys.splice(pos + 1, 0, key); else keys.push(key); }
+        cellMap.set(key + '|' + dk, rk);
+      }
+    }
+    const nKeys = keys.length;
+    ws.R('B1').v1('RESUMEN SEMANAL POR INDICADOR').font({ sz: 20, b: true, color: C.DEEP }); ws.rowH[1] = 34;
+    const dd1 = oaDate(+dkeys[0]), dd2 = oaDate(+dkeys[nDays - 1]);
+    ws.R('B2').v1(`Semana del ${pad2(dd1.getUTCDate())}-${pad2(dd1.getUTCMonth() + 1)} al ${pad2(dd2.getUTCDate())}-${pad2(dd2.getUTCMonth() + 1)}-${dd2.getUTCFullYear()} · cada letra con sus días lado a lado · tablas en H:min, gráficos con el promedio del día en minutos (lo favorable siempre arriba).`).font({ color: C.GRAY });
+    // ---- cuadro rápido ----
+    ws.R('B4').v1('CUMPLIMIENTO POR DÍA · % EN META').font({ b: true, color: C.TEAL, sz: 11 }); ws.rowH[4] = 16.5;
+    ws.R('B5').v1('Indicador'); dkeys.forEach((dk, j) => ws.cell(5, cDay0 + j).v = dayLbl[dk]); ws.cell(5, cSem).v = 'Semana';
+    ws.R(`B5:${LS}5`).font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ h: 'center' }); ws.rowH[5] = 22;
+    INDDEF.forEach((indi, ii) => {
+      const qr = 6 + ii; const rngC = `'Datos Hoja1'!$${indi.c}$${dFirst}:$${indi.c}$${dLast}`;
+      ws.cell(qr, 2).v = indi.s;
+      for (let j = 0; j <= nDays; j++) {
+        const dcrit = j < nDays ? `${DB},${dkeys[j]},` : '';
+        const num = `COUNTIFS(${dcrit}${rngC},">=-99999",${DUP},"No")`, okc = `COUNTIFS(${dcrit}${rngC},${indi.crit},${DUP},"No")`;
+        const x = ws.cell(qr, cDay0 + j); x.f = `IF(${num}=0,"N/A",${okc}/${num})`;
+      }
+    });
+    ws.R(`C6:${LS}11`).numFmt('0%').align({ h: 'center' });
+    ws.R('B6:B11').font({ b: true }).align({ indent: 1 }); ws.R(`${LS}6:${LS}11`).font({ b: true });
+    for (let q = 6; q <= 11; q++) ws.rowH[q] = 21;
+    box(ws.R(`B5:${LS}11`));
+    ws.cf.push({ sqref: `C6:${LS}11`, rules: [{ type: 'colorScale', points: [{ v: 0, color: 'F4C7C0' }, { v: 0.5, color: 'FFE6A0' }, { v: 1, color: 'BEE4C8' }] }] });
+    ws.R('B12').v1('Verde = todas en meta · amarillo = la mitad · rojo = ninguna. N/A = sin registros ese día.').font({ i: true, color: C.GRAY, sz: 9 });
+    // ---- un bloque por letra ----
+    let wrow = 15; const wJobs = [];
+    INDDEF.forEach((indi, ii) => {
+      const c = indi.c; const rngC = `'Datos Hoja1'!$${c}$${dFirst}:$${c}$${dLast}`;
+      ws.R(`B${wrow}:${LE}${wrow}`).merge().v1(indi.t).font({ b: true, sz: 12, color: C.DEEP }).fill(C.SOFT).align({ indent: 1 }).border('left', { style: 'thick', color: C.TEAL });
+      ws.rowH[wrow] = 24;
+      ws.R(`B${wrow + 1}:${LE}${wrow + 1}`).merge().v1(indi.n).font({ sz: 9, color: C.GRAY, i: true }).align({ indent: 1 });
+      const whr = wrow + 2;
+      ws.cell(whr, 2).v = 'Cuadrilla'; dkeys.forEach((dk, j) => ws.cell(whr, cDay0 + j).v = dayLbl[dk]);
+      ws.R(`B${whr}:${LD}${whr}`).font({ b: true, color: C.WHITE }).fill(C.TEAL).align({ h: 'center' });
+      keys.forEach((key, kk) => {
+        const wr = whr + 1 + kk; ws.cell(wr, 2).v = key;
+        dkeys.forEach((dk, j) => {
+          const cell = ws.cell(wr, cDay0 + j); const stc = ws.cell(wr, stCol0 + j);
+          const rk = cellMap.get(key + '|' + dk);
+          if (rk != null) {
+            const ref = `'Datos Hoja1'!$${c}$${rk}`;
+            cell.f = HM(ref);
+            if (keyBase[key] !== key && (c === 'L' || c === 'N')) { cell.st.font = Object.assign({}, cell.st.font, { color: C.GRAY, i: true }); }
+            stc.f = `IF(ISNUMBER(${ref}),IF(${indi.fav.replace('{v}', ref)},1,2),0)`;
+          } else { cell.v = '—'; cell.st.font = Object.assign({}, cell.st.font, { color: C.LINE }); stc.v = 0; }
+        });
+        if (kk % 2 === 1) ws.R(`B${wr}:${LD}${wr}`).fill(C.ZEBRA);
+      });
+      const pr = whr + 1 + nKeys, pc = pr + 1;
+      ws.cell(pr, 2).v = 'Promedio del día'; ws.cell(pc, 2).v = '% en meta';
+      const avgs = [];
+      dkeys.forEach((dk, j) => {
+        const hA = CL(hpCol0 + j) + whr;
+        ws.cell(whr, hpCol0 + j).f = `IFERROR(ROUND(AVERAGEIFS(${rngC},${DB},${dk},${DUP},"No"),0),NA())`;
+        ws.cell(pr, cDay0 + j).f = HM(hA);
+        ws.cell(pr, stCol0 + j).f = `IF(ISNUMBER(${hA}),IF(${indi.fav.replace('{v}', hA)},1,2),0)`;
+        const num = `COUNTIFS(${DB},${dk},${rngC},">=-99999",${DUP},"No")`, okc = `COUNTIFS(${DB},${dk},${rngC},${indi.crit},${DUP},"No")`;
+        ws.cell(pc, cDay0 + j).f = `IF(${num}=0,"N/A",${okc}/${num})`;
+        const nv = days.get(dk).map(r => V[r][c]).filter(isNum);
+        avgs.push(nv.length ? xround(nv.reduce((a, b) => a + b, 0) / nv.length) : null);
+      });
+      ws.R(`C${pc}:${LD}${pc}`).numFmt('0%');
+      ws.R(`C${whr + 1}:${LD}${pc}`).align({ h: 'center' });
+      ws.R(`B${whr + 1}:B${pc}`).align({ indent: 1 }); box(ws.R(`B${whr}:${LD}${pc}`));
+      const ft = ws.R(`B${pr}:${LD}${pc}`); ft.font({ b: true }); ws.R(`B${pr}:B${pc}`).font({ color: C.TEAL });
+      ft.border('top', { style: 'medium', color: C.TEAL });
+      const tb2 = ws.R(`B${whr + 1}:${LD}${pr - 1}`); tb2.border('bottom', thin(C.LINE)); tb2.border('insideH', thin(C.LINE));
+      const sref = CL(stCol0) + (whr + 1);
+      ws.cf.push({ sqref: `C${whr + 1}:${LD}${pr}`, rules: [{ type: 'expression', formula: `${sref}=1`, dxf: { color: C.GREEN } }, { type: 'expression', formula: `${sref}=2`, dxf: { color: C.RED } }] });
+      const blockEnd = Math.max(pc, whr + 13);
+      ws.R(`A${whr}:A${blockEnd}`).rowHeight(18);
+      wJobs.push({ indi, top: whr, bottom: blockEnd, lect: blockEnd + 1, hp: whr, avgs });
+      wrow = blockEnd + 4;
+    });
+    // ---- lectura y gráfico de línea ----
+    const SW = `'Resumen semanal'!`;
+    ws.anchors = [];
+    const pctR = v => Math.round(v * 100);
+    for (const wj of wJobs) {
+      const indi = wj.indi, c = indi.c, meta = metaV[c];
+      const pcts = {}; const badDays = {}; const seenDays = new Set();
+      for (const dk of dkeys) {
+        let nn = 0, ok = 0; const badHere = new Set();
+        for (const rk of days.get(dk)) { const v = V[rk][c]; if (isNum(v)) { nn++; const nm = txt(rk, 4); seenDays.add(nm + '|' + dk); if (indi.favJs(v, P)) ok++; else badHere.add(nm); } }
+        if (nn > 0) pcts[dk] = ok / nn;
+        for (const nm of badHere) badDays[nm] = (badDays[nm] || 0) + 1;
+      }
+      const lc = ws.R(`B${wj.lect}:${LE}${wj.lect}`).merge().font({ color: C.TXT }).align({ indent: 1, v: 'center' }).fill(C.SOFT); ws.rowH[wj.lect] = 22;
+      const pk = dkeys.filter(dk => dk in pcts);
+      if (!pk.length) lc.v1('Lectura: sin registros para este indicador en la semana (N/A).');
+      else {
+        let best = null, worst = null; for (const dk of pk) { if (best === null || pcts[dk] > pcts[best]) best = dk; if (worst === null || pcts[dk] < pcts[worst]) worst = dk; }
+        const bestL = pk.filter(dk => pcts[dk] === pcts[best]).map(dk => dayLbl[dk]).join(', '), worstL = pk.filter(dk => pcts[dk] === pcts[worst]).map(dk => dayLbl[dk]).join(', ');
+        let t = pcts[best] === pcts[worst] ? `Lectura:  todos los días con ${pctR(pcts[best])}% en meta  ·  ` : `Lectura:  mejor día ${bestL} (${pctR(pcts[best])}% en meta)  ·  peor día ${worstL} (${pctR(pcts[worst])}%)  ·  `;
+        const bk = Object.keys(badDays);
+        if (!bk.length) t += 'todas las cuadrillas en meta toda la semana';
+        else {
+          const mxb = Math.max(...Object.values(badDays));
+          const tops = [...new Set(keys.map(k => keyBase[k]))].filter(nm => badDays[nm] === mxb);
+          t += 'más veces fuera de meta: ' + tops.map(nm => `${nm} (${mxb} de ${[...seenDays].filter(s => s.startsWith(nm + '|')).length} días)`).join(', ');
+        }
+        lc.v1(t);
+      }
+      // gráfico
+      const avgs = wj.avgs; const nums = avgs.filter(v => v != null);
+      let Wd = 0; for (let cc = cCh0; cc <= cChN; cc++) Wd += 5.5 * wsW[cc] + 3.5;
+      const Hn = (wj.bottom - wj.top + 1) * 18;
+      if (!nums.length) {
+        const y = Hn / 2 - 12; const ri = Math.floor(y / 18);
+        ws.anchors.push({ type: 'text', c: cCh0 - 1, cOff: 0, r: wj.top - 1 + ri, rOff: y - ri * 18, w: Wd, h: 24, text: 'Sin registros para este indicador en la semana (N/A)', sz: 10, color: C.GRAY });
+        continue;
+      }
+      const lo = Math.min(Math.min(...nums), meta), hi = Math.max(Math.max(...nums), meta);
+      const span = Math.max(hi - lo, 20); const pad = Math.ceil(span * 0.35 / 5) * 5;
+      let stp = 5; for (const cand of [5, 10, 15, 20, 30, 60, 120]) { if ((span + 2 * pad) / cand <= 8 && meta % cand === 0) { stp = cand; break; } }
+      const vMin = Math.floor((lo - pad) / stp) * stp, vMax = Math.ceil((hi + pad) / stp) * stp;
+      const lowGood = c !== 'P' && c !== 'Q';
+      const zGood = lowGood ? vMin : vMax, zBad = lowGood ? vMax : vMin;
+      for (let j = 0; j < nDays; j++) { ws.cell(wj.hp + 1, hpCol0 + j).v = zGood; ws.cell(wj.hp + 2, hpCol0 + j).v = zBad; }
+      const hpL = CL(hpCol0), hpR = CL(hpCol0 + nDays - 1);
+      const noSign = c === 'M' || c === 'O';
+      const pts = []; avgs.forEach((v, j) => { if (v == null) return; const good = indi.favJs(v, P); pts.push({ idx: j, color: good ? C.GREEN : C.RED, pos: good ? 't' : 'b' }); });
+      const W2 = Wd - 6; // el gráfico parte 6 pt a la derecha
+      const iL = 34, iT = 14, iW = W2 - 50, iH = Hn - 44;
+      const shapes = [];
+      avgs.forEach((v, j) => { if (v != null) return; const sx = iL + (j + 0.5) * iW / nDays - 35; shapes.push({ type: 'text', x1: (sx + 4) / W2, x2: (sx + 74) / W2, y1: (iT + iH / 2 - 8 + 4) / Hn, y2: (iT + iH / 2 + 8 + 4) / Hn, text: 'sin datos', sz: 8, i: true, color: C.GRAY }); });
+      shapes.push({ type: 'text', align: 'r', x1: (iL + iW - 160 + 4) / W2, x2: (iL + iW - 4 + 4) / W2, y1: (iT + 3 + 4) / Hn, y2: (iT + 19 + 4) / Hn, text: indi.lgOk + ' ▲', sz: 8, b: true, color: C.GREEN });
+      shapes.push({ type: 'text', align: 'r', x1: (iL + iW - 160 + 4) / W2, x2: (iL + iW - 4 + 4) / W2, y1: (iT + iH - 19 + 4) / Hn, y2: (iT + iH - 3 + 4) / Hn, text: indi.lgBad + ' ▼', sz: 8, b: true, color: C.RED });
+      const cats = { f: `${SW}$C$${wj.top}:$${LD}$${wj.top}`, vals: dkeys.map(dk => dayLbl[dk]) };
+      const xml = R.charts.weeklyChart({
+        cat: cats,
+        zones: [{ name: indi.lgOk, color: 'E2F2E7', f: `${SW}$${hpL}$${wj.hp + 1}:$${hpR}$${wj.hp + 1}`, vals: dkeys.map(() => zGood) },
+                { name: indi.lgBad, color: 'FBE7E4', f: `${SW}$${hpL}$${wj.hp + 2}:$${hpR}$${wj.hp + 2}`, vals: dkeys.map(() => zBad) }],
+        line: { name: 'Promedio del día', color: C.DEEP, f: `${SW}$${hpL}$${wj.hp}:$${hpR}$${wj.hp}`, vals: avgs, pts },
+        lblFmt: noSign ? '0" min"' : '+0" min";-0" min";0" min"', axFmt: noSign ? '0' : '+0;-0;0',
+        min: vMin, max: vMax, unit: stp, reverse: lowGood, crossesAt: meta, catLblPos: lowGood ? 'high' : 'low',
+        plot: { x: (iL + 4) / W2, y: (iT + 4) / Hn, w: iW / W2, h: (Hn - 41.4) / Hn }, border: C.LINE, userShapes: true
+      });
+      ws.anchors.push({ type: 'chart', c1: cCh0 - 1, c1Off: 6, r1: wj.top - 1, c2: cChN, r2: wj.bottom, xml, userShapes: R.charts.userShapes(shapes) });
+    }
+    ws.page = { landscape: true, fitWidth: true };
+
+    an.page = { landscape: true, fitWidth: true };
+    wb.names.push({ name: '_xlnm.Print_Area', sheet: 0, ref: `'Análisis por día'!$A$1:$S$${row}` });
+    wb.active = 0;
+
+    await say('Guardando');
+    const blob = await wb.toBlob();
+    const dates = dayInfo.map(d => d.date).sort((a, b) => a - b);
+    const f = d => `${pad2(d.getUTCDate())}-${pad2(d.getUTCMonth() + 1)}`;
+    const a = f(dates[0]), b = f(dates[dates.length - 1]);
+    const name = `Desvios_RELIX_S${isoWeek(dates[0])}_${a === b ? a : a + '_al_' + b}.xlsx`;
+    const labels = dayInfo.map(d => { const s = DIAS[d.date.getUTCDay()].slice(0, 3); return s[0].toUpperCase() + s.slice(1) + ' ' + f(d.date); });
+    const d0 = dates[0], d1 = dates[dates.length - 1];
+    const fl = d => `${d.getUTCDate()} ${MESES[d.getUTCMonth()].slice(0, 3)}`;
+    return { blob, name, days: labels, chartJobs, week: isoWeek(d0), year: d0.getUTCFullYear(), rangeLabel: `${DIAS[d0.getUTCDay()].slice(0, 3)} ${fl(d0)} – ${DIAS[d1.getUTCDay()].slice(0, 3)} ${fl(d1)} ${d1.getUTCFullYear()}` };
+  }
+
+  R.relix = { build, UserError };
+})(window.RELIX = window.RELIX || {});
+
+</script>
+
+<script>
+const $ = id => document.getElementById(id);
+let file = null, lastUrl = null, lastRes = null;
+// Dentro de un link de Claude las descargas pasan por la capacidad "downloads"; con doble clic se usa un enlace normal.
+const inClaude = !!(window.claude && typeof window.claude.use === "function");
+let dlCap = null;
+if (inClaude) window.claude.use("downloads").then(d => { dlCap = d; }).catch(() => { dlCap = null; });
+
+// ---------- guardados (IndexedDB, solo en este navegador) ----------
+const store = {
+  db: null,
+  async open() {
+    if (this.db) return this.db;
+    this.db = await new Promise((ok, ko) => {
+      try {
+        const rq = indexedDB.open("generador-relix", 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore("excels", { keyPath: "id" });
+        rq.onsuccess = () => ok(rq.result); rq.onerror = () => ko(rq.error);
+      } catch (e) { ko(e); }
+    });
+    return this.db;
+  },
+  async tx(mode, fn) {
+    const db = await this.open();
+    return new Promise((ok, ko) => { const t = db.transaction("excels", mode); const r = fn(t.objectStore("excels")); t.oncomplete = () => ok(r && r.result); t.onerror = () => ko(t.error); t.onabort = () => ko(t.error); });
+  },
+  add(rec) { return this.tx("readwrite", s => s.put(rec)); },
+  all() { return this.tx("readonly", s => s.getAll()); },
+  get(id) { return this.tx("readonly", s => s.get(id)); },
+  del(id) { return this.tx("readwrite", s => s.delete(id)); }
+};
+
+// ---------- navegación ----------
+function view(name) {
+  ["viewHome", "viewNew", "viewSaved"].forEach(v => $(v).classList.toggle("hidden", v !== name));
+  $("toHome").classList.toggle("hidden", name === "viewHome");
+  if (name === "viewHome") refreshCount();
+  if (name === "viewSaved") renderSaved();
+  window.scrollTo(0, 0);
+}
+function showCard(id) { ["cardUpload","cardWork","cardDone","cardErr"].forEach(c => $(c).classList.toggle("hidden", c !== id)); }
+function startNew() { clearFile(); showCard("cardUpload"); view("viewNew"); }
+$("toHome").onclick = () => view("viewHome");
+$("tileNew").onclick = startNew;
+$("tileSaved").onclick = () => view("viewSaved");
+$("savedNew").onclick = startNew;
+$("goSaved").onclick = () => view("viewSaved");
+
+function fmtSize(b) { return b > 1048576 ? (b/1048576).toFixed(1) + " MB" : Math.max(1, Math.round(b/1024)) + " KB"; }
+const pad = n => String(n).padStart(2, "0");
+function fmtWhen(ms) { const d = new Date(ms); return `${pad(d.getDate())}-${pad(d.getMonth()+1)}-${d.getFullYear()} ${pad(d.getHours())}:${pad(d.getMinutes())}`; }
+
+async function refreshCount() {
+  try { const all = await store.all(); $("savedCount").textContent = all.length ? String(all.length) : ""; $("savedHint").textContent = all.length ? `${all.length} análisis guardado${all.length === 1 ? "" : "s"} en este navegador. El último: ${all.sort((a,b) => b.created - a.created)[0].name}` : "Los análisis que has generado en este navegador, para descargarlos de nuevo."; }
+  catch (e) { $("savedCount").textContent = ""; }
+}
+
+let pendingDelete = null;
+async function renderSaved() {
+  const list = $("savedList"); const note = m => { $("savedNote").textContent = m; $("savedNote").classList.toggle("hidden", !m); };
+  note("");
+  let all = [];
+  try { all = await store.all(); } catch (e) { list.innerHTML = ""; $("savedEmpty").classList.add("hidden"); note("Este navegador no permite guardar archivos (por ejemplo, en una ventana de incógnito o con los datos del sitio bloqueados)."); return; }
+  all.sort((a, b) => b.created - a.created);
+  $("savedEmpty").classList.toggle("hidden", all.length > 0);
+  list.innerHTML = "";
+  for (const r of all) {
+    const li = document.createElement("li"); li.className = "saved-item";
+    const info = document.createElement("div"); info.className = "saved-info";
+    const top = document.createElement("div"); top.className = "saved-top";
+    const wk = document.createElement("span"); wk.className = "week"; wk.textContent = "S" + r.week;
+    const nm = document.createElement("b"); nm.textContent = r.rangeLabel;
+    top.append(wk, nm);
+    const meta = document.createElement("div"); meta.className = "muted";
+    meta.textContent = `${r.days.length} día(s) · origen: ${r.source} · creado ${fmtWhen(r.created)} · ${fmtSize(r.size)}`;
+    const fn = document.createElement("div"); fn.className = "fname"; fn.textContent = r.name;
+    info.append(top, fn, meta);
+    const act = document.createElement("div"); act.className = "saved-actions";
+    if (pendingDelete === r.id) {
+      const q = document.createElement("span"); q.className = "confirm"; q.textContent = "¿Eliminar este Excel?";
+      const yes = document.createElement("button"); yes.type = "button"; yes.className = "btn btn-danger"; yes.textContent = "Sí, eliminar";
+      yes.onclick = async () => { try { await store.del(r.id); } catch (e) {} pendingDelete = null; renderSaved(); };
+      const no = document.createElement("button"); no.type = "button"; no.className = "btn btn-sec"; no.textContent = "Cancelar";
+      no.onclick = () => { pendingDelete = null; renderSaved(); };
+      act.append(q, yes, no);
+    } else {
+      const d = document.createElement("button"); d.type = "button"; d.className = "btn btn-main"; d.textContent = "Descargar";
+      d.onclick = async () => { const rec = await store.get(r.id); if (rec) saveBlob(rec.blob, rec.name, note); };
+      const x = document.createElement("button"); x.type = "button"; x.className = "btn btn-sec"; x.textContent = "Eliminar";
+      x.onclick = () => { pendingDelete = r.id; renderSaved(); };
+      act.append(d, x);
+    }
+    li.append(info, act); list.append(li);
+  }
+}
+
+// ---------- crear ----------
+function pick(f) {
+  if (!f) return;
+  const ext = f.name.split(".").pop().toLowerCase();
+  const bad = ext === "xls" ? "Los archivos .xls antiguos no se pueden leer aquí. Ábrelo en Excel y guárdalo como .xlsx (Archivo > Guardar como)."
+    : !["xlsx","xlsm"].includes(ext) ? "El archivo debe ser un Excel (.xlsx o .xlsm)."
+    : f.size > 50 * 1048576 ? "El archivo pesa más de 50 MB. Revisa que sea el Excel correcto." : "";
+  $("pickErr").textContent = bad; $("pickErr").classList.toggle("hidden", !bad);
+  if (bad) return;
+  file = f;
+  $("chipName").textContent = f.name; $("chipSize").textContent = fmtSize(f.size);
+  $("chip").style.display = "flex"; $("drop").classList.add("hidden"); $("go").disabled = false;
+}
+function clearFile() { file = null; $("file").value = ""; $("chip").style.display = "none"; $("drop").classList.remove("hidden"); $("go").disabled = true; $("pickErr").classList.add("hidden"); }
+
+$("drop").onclick = () => $("file").click();
+$("drop").onkeydown = e => { if (e.key === "Enter" || e.key === " ") $("file").click(); };
+$("file").onchange = e => pick(e.target.files[0]);
+$("chipX").onclick = clearFile;
+["dragenter","dragover"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.add("over"); }));
+["dragleave","drop"].forEach(ev => $("drop").addEventListener(ev, e => { e.preventDefault(); $("drop").classList.remove("over"); }));
+$("drop").addEventListener("drop", e => pick(e.dataTransfer.files[0]));
+document.addEventListener("dragover", e => e.preventDefault());
+document.addEventListener("drop", e => { e.preventDefault(); if ($("viewNew").classList.contains("hidden") || $("cardUpload").classList.contains("hidden")) return; pick(e.dataTransfer.files[0]); });
+
+const steps = [];
+function pct(last) {
+  const m = last.match(/día (\d+) de (\d+)/);
+  if (m) return 10 + 70 * (+m[1] / +m[2]);
+  if (last.startsWith("Dibujando")) return 85;
+  if (last.startsWith("Armando resumen")) return 90;
+  if (last.startsWith("Guardando")) return 95;
+  return 6;
+}
+function progress(s) {
+  steps.push(s);
+  const rows = []; let dayRow = null;
+  steps.forEach(x => { if (/^Armando día/.test(x)) { if (dayRow === null) { dayRow = rows.length; rows.push(x); } else rows[dayRow] = x; } else rows.push(x); });
+  $("steps").innerHTML = "";
+  rows.forEach((x, i) => { const li = document.createElement("li"); const isLast = i === rows.length - 1; li.className = isLast ? "now" : "done"; li.textContent = /^Armando día/.test(x) && !isLast ? "Tablas por día armadas" : x; $("steps").append(li); });
+  $("barFill").style.width = pct(s) + "%";
+}
+
+async function generate(f) {
+  steps.length = 0;
+  showCard("cardWork"); $("workFile").textContent = "Archivo: " + f.name; $("barFill").style.width = "3%"; $("steps").innerHTML = "";
+  const t0 = performance.now();
+  try {
+    const buf = await f.arrayBuffer();
+    const res = await RELIX.relix.build(buf, progress);
+    $("barFill").style.width = "100%";
+    lastRes = res;
+    const secs = ((performance.now() - t0) / 1000).toFixed(1);
+    let savedOk = true;
+    try { await store.add({ id: Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: res.name, week: res.week, year: res.year, rangeLabel: res.rangeLabel, days: res.days, source: f.name, created: Date.now(), size: res.blob.size, blob: res.blob }); }
+    catch (e) { savedOk = false; }
+    const msg = $("doneMsg"); msg.innerHTML = "";
+    const l1 = document.createElement("div");
+    l1.append(inClaude ? "Tu archivo " : "Se descargó ", Object.assign(document.createElement("b"), { textContent: res.name }), inClaude ? " está listo. Pulsa «Descargar Excel» para guardarlo." : " en tu carpeta de Descargas.");
+    const l2 = document.createElement("div"); l2.className = "muted";
+    l2.textContent = `${res.days.length} día(s): ${res.days.join(" · ")} · generado en ${secs} s · ` + (savedOk ? "guardado en Excels guardados" : "no se pudo guardar en este navegador");
+    msg.append(l1, l2);
+    $("dl").textContent = inClaude ? "Descargar Excel" : "Descargar de nuevo";
+    $("dlNote").classList.add("hidden");
+    showCard("cardDone");
+    if (!inClaude) saveBlob(res.blob, res.name, m => { $("dlNote").textContent = m; $("dlNote").classList.toggle("hidden", !m); });
+    return res;
+  } catch (e) {
+    console.error(e);
+    fail(e instanceof RELIX.relix.UserError ? e.message : "Ocurrió un problema inesperado al generar el análisis. Detalle técnico: " + (e && e.message ? e.message : e));
+  }
+}
+
+async function saveBlob(blob, name, note) {
+  note("");
+  if (!inClaude) {
+    if (lastUrl) URL.revokeObjectURL(lastUrl);
+    lastUrl = URL.createObjectURL(blob);
+    const a = document.createElement("a"); a.href = lastUrl; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+    return;
+  }
+  if (!dlCap) { try { dlCap = await window.claude.use("downloads"); } catch (e) { dlCap = null; } }
+  if (!dlCap) { note("Esta vista no permite descargar archivos. Abre el link en un navegador de escritorio (Edge o Chrome)."); return; }
+  try { await dlCap.save({ filename: name, data: blob }); }
+  catch (e) {
+    const c = e && e.code;
+    note(c === "declined" ? "Descarga cancelada. Pulsa el botón de nuevo cuando quieras."
+      : c === "rate_limited" ? "Ya hay una descarga esperando confirmación. Revisa la ventana abierta."
+      : c === "host_unavailable" ? "Esta app no puede guardar archivos. Abre el link en un navegador o en un computador."
+      : "No se pudo descargar el archivo en esta vista. Abre el link en un navegador de escritorio.");
+  }
+}
+$("dl").onclick = () => { if (lastRes) saveBlob(lastRes.blob, lastRes.name, m => { $("dlNote").textContent = m; $("dlNote").classList.toggle("hidden", !m); }); };
+$("go").onclick = () => { if (file) generate(file); };
+function fail(m) { $("errMsg").textContent = m; showCard("cardErr"); }
+$("again").onclick = startNew; $("retry").onclick = startNew;
+
+view("viewHome");
+</script>
+</body>
+</html>

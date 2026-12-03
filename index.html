@@ -97,6 +97,28 @@
   .btn-danger { background: var(--red); color: #fff; }
   .confirm { font-size: 13px; font-weight: 600; color: var(--red); }
   .empty { margin-top: 18px; padding: 22px; border: 1px dashed var(--line); border-radius: 10px; display: grid; gap: 4px; text-align: center; }
+  /* cuentas */
+  .auth-card { max-width: 420px; margin: 10px auto 0; }
+  .field { display: grid; gap: 6px; margin-top: 14px; }
+  .field label { font-size: 13px; font-weight: 600; color: var(--txt); }
+  .field input { font: 15px var(--font); padding: 10px 12px; border-radius: 8px; border: 1px solid var(--line); background: var(--drop); color: var(--txt); width: 100%; }
+  .field input:focus-visible { outline: 2px solid var(--teal); outline-offset: 1px; border-color: var(--teal); }
+  .field .muted { font-size: 12px; }
+  .head-right { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+  .userbox { font-size: 13px; color: var(--sub); display: flex; align-items: center; gap: 8px; }
+  .userbox b { color: var(--on-deep); }
+  .tile-icon.violet { background: #0EA5E9; color: #fff; }
+  .row-form { display: flex; gap: 10px; flex-wrap: wrap; align-items: flex-end; }
+  .row-form .field { flex: 1 1 220px; margin-top: 0; }
+  .share { margin-top: 16px; padding: 14px 16px; border-radius: 10px; border: 1px solid var(--ok-line); background: var(--ok-bg); display: grid; gap: 10px; }
+  .share code { font-size: 12px; word-break: break-all; color: var(--txt); }
+  .btn-wsp { background: #25D366; color: #06290F; }
+  .btn-wsp:hover { filter: brightness(.95); }
+  .tag { font-size: 11px; font-weight: 700; border-radius: 6px; padding: 2px 8px; letter-spacing: .3px; }
+  .tag.ok { background: var(--ok-bg); color: var(--green); border: 1px solid var(--ok-line); }
+  .tag.wait { background: var(--soft); color: var(--teal); border: 1px solid var(--line); }
+  .tag.off { background: var(--err-bg); color: var(--red); border: 1px solid var(--err-line); }
+  .sub-h { margin: 22px 0 0; font-size: 14px; color: var(--txt); }
 </style>
 </head>
 <body>
@@ -105,12 +127,76 @@
     <h1>Desviaciones operacionales por día</h1>
     <p>Control diario de cuadrillas RELIX · columnas L a Q</p>
   </div>
-  <button class="home-link hidden" id="toHome" type="button">← Inicio</button>
+  <div class="head-right">
+    <span class="userbox hidden" id="userbox">Usuario: <b id="userName"></b></span>
+    <button class="home-link hidden" id="toHome" type="button">← Inicio</button>
+    <button class="home-link hidden" id="logout" type="button">Salir</button>
+  </div>
 </div></header>
 
 <main class="wrap">
+  <!-- CARGANDO -->
+  <section id="viewBoot" class="hidden"><div class="card auth-card"><div class="muted">Cargando…</div></div></section>
+
+  <!-- INGRESAR -->
+  <section id="viewLogin" class="hidden">
+    <form class="card auth-card" id="loginForm" novalidate>
+      <h2>Ingresar</h2>
+      <div class="muted">Usa el usuario y la contraseña que creaste con tu invitación.</div>
+      <div class="field"><label for="liUser">Usuario</label><input id="liUser" autocomplete="username" autocapitalize="none" spellcheck="false" required></div>
+      <div class="field"><label for="liPass">Contraseña</label><input id="liPass" type="password" autocomplete="current-password" required></div>
+      <div class="note hidden" id="liErr" role="alert"></div>
+      <div class="actions"><button class="btn btn-main" id="liGo" type="submit">Entrar</button></div>
+      <div class="muted" style="margin-top:14px">¿No tienes cuenta u olvidaste la contraseña? Pide a quien administra la página que te envíe un link de invitación.</div>
+    </form>
+  </section>
+
+  <!-- CREAR CONTRASEÑA (desde invitación) -->
+  <section id="viewInvite" class="hidden">
+    <form class="card auth-card" id="invForm" novalidate>
+      <h2 id="invTitle">Crea tu contraseña</h2>
+      <div class="muted" id="invText"></div>
+      <div id="invFields">
+        <div class="field"><label for="invUser">Usuario</label><input id="invUser" autocomplete="username" readonly></div>
+        <div class="field"><label for="invPass">Contraseña nueva</label><input id="invPass" type="password" autocomplete="new-password" minlength="6" required><span class="muted">Mínimo 6 caracteres.</span></div>
+        <div class="field"><label for="invPass2">Repite la contraseña</label><input id="invPass2" type="password" autocomplete="new-password" required></div>
+      </div>
+      <div class="note hidden" id="invErr" role="alert"></div>
+      <div class="actions"><button class="btn btn-main" id="invGo" type="submit">Crear contraseña y entrar</button></div>
+    </form>
+  </section>
+
+  <!-- ADMINISTRAR -->
+  <section id="viewAdmin" class="hidden">
+    <section class="card">
+      <h2>Invitar a una persona</h2>
+      <div class="muted">Escribe el usuario que tendrá (por ejemplo <b>jperez</b>). Se genera un link de un solo uso, válido por 7 días, para que cree su contraseña.</div>
+      <form class="row-form" id="admForm" novalidate style="margin-top:14px">
+        <div class="field"><label for="admUser">Usuario</label><input id="admUser" autocapitalize="none" spellcheck="false" placeholder="jperez" maxlength="20"></div>
+        <button class="btn btn-main" id="admGo" type="submit">Crear invitación</button>
+      </form>
+      <div class="note hidden" id="admErr" role="alert"></div>
+      <div class="share hidden" id="admShare">
+        <div id="admShareText"></div>
+        <code id="admLink"></code>
+        <div class="actions" style="margin-top:0">
+          <a class="btn btn-wsp" id="admWsp" target="_blank" rel="noopener">Enviar por WhatsApp</a>
+          <button class="btn btn-sec" id="admCopy" type="button">Copiar link</button>
+          <span class="muted" id="admCopied"></span>
+        </div>
+      </div>
+    </section>
+    <section class="card">
+      <h2>Personas con acceso</h2>
+      <div class="note hidden" id="admListErr" role="status"></div>
+      <ul class="saved-list" id="admUsers"></ul>
+      <h3 class="sub-h">Invitaciones</h3>
+      <ul class="saved-list" id="admInvites"></ul>
+    </section>
+  </section>
+
   <!-- INICIO -->
-  <section id="viewHome">
+  <section id="viewHome" class="hidden">
     <div class="tiles">
       <button class="tile" id="tileNew" type="button">
         <span class="tile-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M12 18v-6M9 15h6"/></svg></span>
@@ -121,6 +207,11 @@
         <span class="tile-icon amber"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
         <span class="tile-title">Excels guardados <span class="count" id="savedCount"></span></span>
         <span class="tile-text" id="savedHint">Los análisis que has generado en este navegador, para descargarlos de nuevo.</span>
+      </button>
+      <button class="tile hidden" id="tileAdmin" type="button">
+        <span class="tile-icon violet"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="4"/><path d="M2 21v-1a6 6 0 0 1 6-6h2a6 6 0 0 1 6 6v1M19 8v6M16 11h6"/></svg></span>
+        <span class="tile-title">Usuarios e invitaciones</span>
+        <span class="tile-text">Invita personas por WhatsApp y administra quién tiene acceso.</span>
       </button>
     </div>
   </section>
@@ -1300,9 +1391,11 @@ const store = {
 };
 
 // ---------- navegación ----------
+const APP_VIEWS = ["viewHome", "viewNew", "viewSaved", "viewAdmin"];
 function view(name) {
-  ["viewHome", "viewNew", "viewSaved"].forEach(v => $(v).classList.toggle("hidden", v !== name));
-  $("toHome").classList.toggle("hidden", name === "viewHome");
+  ["viewBoot", "viewLogin", "viewInvite", ...APP_VIEWS].forEach(v => $(v).classList.toggle("hidden", v !== name));
+  $("toHome").classList.toggle("hidden", !APP_VIEWS.includes(name) || name === "viewHome");
+  if (name === "viewAdmin" && window.ACCOUNTS) ACCOUNTS.renderAdmin();
   if (name === "viewHome") refreshCount();
   if (name === "viewSaved") renderSaved();
   window.scrollTo(0, 0);
@@ -1459,8 +1552,242 @@ $("dl").onclick = () => { if (lastRes) saveBlob(lastRes.blob, lastRes.name, m =>
 $("go").onclick = () => { if (file) generate(file); };
 function fail(m) { $("errMsg").textContent = m; showCard("cardErr"); }
 $("again").onclick = startNew; $("retry").onclick = startNew;
+$("tileAdmin").onclick = () => view("viewAdmin");
 
-view("viewHome");
+// Las cuentas solo se activan en la página publicada (o con ?cuentas para probar); el HTML local y el link de Claude siguen abiertos.
+const ACCOUNTS_ON = /(^|\.)github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has("cuentas");
+if (!ACCOUNTS_ON) view("viewHome"); else view("viewBoot");
+</script>
+<script type="module">
+if (/(^|\.)github\.io$/.test(location.hostname) || new URLSearchParams(location.search).has("cuentas")) {
+const $ = id => document.getElementById(id);
+const V = "12.6.0";
+let fb;
+try {
+  const [app, auth, fs] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-auth.js`),
+    import(`https://www.gstatic.com/firebasejs/${V}/firebase-firestore.js`)
+  ]);
+  fb = { ...app, ...auth, ...fs };
+} catch (e) {
+  console.error(e);
+  $("viewBoot").querySelector(".muted").textContent = "No se pudo conectar con el servicio de cuentas. Revisa tu conexión a internet y recarga la página.";
+  throw e;
+}
+const firebaseApp = fb.initializeApp({
+  apiKey: "AIzaSyAZzLDtgHosk1nyjX4Hw2Ijuun_Ewf2eUY",
+  authDomain: "generador-dashboard-6775d.firebaseapp.com",
+  projectId: "generador-dashboard-6775d",
+  storageBucket: "generador-dashboard-6775d.firebasestorage.app",
+  messagingSenderId: "203315431794",
+  appId: "1:203315431794:web:ba1cc716b2a7277ab575eb"
+});
+const auth = fb.getAuth(firebaseApp);
+const db = fb.getFirestore(firebaseApp);
+const DOMAIN = "generador-dashboard.github.io";
+const USER_RE = /^[a-z0-9._-]{3,20}$/;
+const emailFor = (u, t) => `${u}.${t}@${DOMAIN}`;
+const normUser = s => (s || "").trim().toLowerCase();
+const pad = n => String(n).padStart(2, "0");
+const fmtDate = d => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${d.getFullYear()}`;
+const say = (id, m) => { $(id).textContent = m || ""; $(id).classList.toggle("hidden", !m); };
+const busy = (id, on, label) => { const b = $(id); if (on) { b.dataset.label = b.textContent; b.textContent = label; b.disabled = true; } else { b.textContent = b.dataset.label || b.textContent; b.disabled = false; } };
+function newToken() { const a = "abcdefghijklmnopqrstuvwxyz0123456789"; const r = crypto.getRandomValues(new Uint8Array(24)); return Array.from(r, x => a[x % 36]).join(""); }
+function authMsg(e) {
+  const c = (e && e.code) || "";
+  if (/invalid-credential|wrong-password|user-not-found|invalid-email/.test(c)) return "Usuario o contraseña incorrectos.";
+  if (/too-many-requests/.test(c)) return "Demasiados intentos. Espera unos minutos y vuelve a intentarlo.";
+  if (/network-request-failed/.test(c)) return "Sin conexión. Revisa tu internet e inténtalo de nuevo.";
+  if (/weak-password/.test(c)) return "La contraseña es muy corta: usa al menos 6 caracteres.";
+  if (/email-already-in-use/.test(c)) return "Este link ya se usó para crear una cuenta. Ingresa con tu usuario y contraseña.";
+  if (/permission-denied/.test(c)) return "No tienes permiso para esta acción.";
+  return "Ocurrió un problema (" + (c || (e && e.message) || "desconocido") + "). Inténtalo de nuevo.";
+}
+
+let me = null; // { uid, username, admin }
+let inviting = false;
+const invToken = new URLSearchParams(location.search).get("inv");
+
+function setSignedIn(info) {
+  me = info;
+  $("userName").textContent = info ? info.username : "";
+  $("userbox").classList.toggle("hidden", !info);
+  $("logout").classList.toggle("hidden", !info);
+  $("tileAdmin").classList.toggle("hidden", !(info && info.admin));
+}
+function clearInviteParam() { const u = new URL(location.href); u.searchParams.delete("inv"); history.replaceState(null, "", u.pathname + (u.search ? u.search : "") + u.hash); }
+
+async function loadProfile(user) {
+  const snap = await fb.getDoc(fb.doc(db, "users", user.uid));
+  if (!snap.exists() || snap.data().active !== true) return null;
+  let admin = false;
+  try { admin = (await fb.getDoc(fb.doc(db, "admins", user.uid))).exists(); } catch (e) { admin = false; }
+  return { uid: user.uid, username: snap.data().username, admin };
+}
+
+// ---------- invitación ----------
+let invData = null;
+async function showInvite() {
+  view("viewInvite");
+  say("invErr", "");
+  $("invFields").classList.add("hidden"); $("invGo").classList.add("hidden");
+  $("invTitle").textContent = "Crea tu contraseña"; $("invText").textContent = "Revisando la invitación…";
+  try {
+    const s = invToken && /^[a-z0-9]{24}$/.test(invToken) ? await fb.getDoc(fb.doc(db, "invites", invToken)) : null;
+    if (!s || !s.exists()) { $("invTitle").textContent = "Invitación no válida"; $("invText").textContent = "Este link no existe o fue eliminado. Pide uno nuevo a quien administra la página."; return addLoginLink(); }
+    invData = s.data();
+    if (invData.used) { $("invTitle").textContent = "Invitación ya usada"; $("invText").textContent = "Este link ya se usó. Ingresa con tu usuario y contraseña."; return addLoginLink(); }
+    if (invData.expires.toDate() < new Date()) { $("invTitle").textContent = "Invitación vencida"; $("invText").textContent = "Este link venció. Pide uno nuevo a quien administra la página."; return addLoginLink(); }
+    $("invText").textContent = `Te invitaron al Generador RELIX. Elige una contraseña para tu usuario. (Link válido hasta el ${fmtDate(invData.expires.toDate())}.)`;
+    $("invUser").value = invData.username;
+    $("invFields").classList.remove("hidden"); $("invGo").classList.remove("hidden");
+    $("invPass").focus();
+  } catch (e) { console.error(e); $("invText").textContent = authMsg(e); }
+}
+function addLoginLink() {
+  const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-sec"; b.textContent = "Ir a ingresar"; b.style.marginTop = "16px";
+  b.onclick = () => { clearInviteParam(); view("viewLogin"); b.remove(); };
+  $("invText").after(b);
+}
+$("invForm").onsubmit = async ev => {
+  ev.preventDefault(); say("invErr", "");
+  const p1 = $("invPass").value, p2 = $("invPass2").value;
+  if (p1.length < 6) return say("invErr", "La contraseña debe tener al menos 6 caracteres.");
+  if (p1 !== p2) return say("invErr", "Las contraseñas no coinciden.");
+  busy("invGo", true, "Creando…"); inviting = true;
+  try {
+    const u = invData.username;
+    const cred = await fb.createUserWithEmailAndPassword(auth, emailFor(u, invToken), p1);
+    const uid = cred.user.uid;
+    const b = fb.writeBatch(db);
+    b.update(fb.doc(db, "invites", invToken), { used: true, usedBy: uid });
+    b.set(fb.doc(db, "users", uid), { username: u, invite: invToken, active: true, createdAt: fb.serverTimestamp() });
+    b.set(fb.doc(db, "usernames", u), { uid, email: cred.user.email });
+    await b.commit();
+    clearInviteParam();
+    setSignedIn(await loadProfile(cred.user));
+    view("viewHome");
+  } catch (e) {
+    console.error(e);
+    say("invErr", authMsg(e));
+    if (auth.currentUser && !me) { try { await auth.currentUser.delete(); } catch (x) { await fb.signOut(auth); } }
+  } finally { inviting = false; busy("invGo", false); }
+};
+
+// ---------- ingresar / salir ----------
+$("loginForm").onsubmit = async ev => {
+  ev.preventDefault(); say("liErr", "");
+  const u = normUser($("liUser").value), p = $("liPass").value;
+  if (!u || !p) return say("liErr", "Escribe tu usuario y tu contraseña.");
+  busy("liGo", true, "Entrando…");
+  try {
+    const s = USER_RE.test(u) ? await fb.getDoc(fb.doc(db, "usernames", u)) : null;
+    if (!s || !s.exists()) throw { code: "auth/invalid-credential" };
+    await fb.signInWithEmailAndPassword(auth, s.data().email, p);
+    $("liPass").value = "";
+  } catch (e) { console.error(e); say("liErr", authMsg(e)); }
+  finally { busy("liGo", false); }
+};
+$("logout").onclick = async () => { await fb.signOut(auth); };
+
+fb.onAuthStateChanged(auth, async user => {
+  if (inviting) return;
+  if (!user) { setSignedIn(null); if (invToken) showInvite(); else view("viewLogin"); return; }
+  try {
+    const p = await loadProfile(user);
+    if (!p) { await fb.signOut(auth); say("liErr", "Tu acceso está desactivado. Habla con quien administra la página."); return; }
+    setSignedIn(p);
+    if (invToken) clearInviteParam();
+    view("viewHome");
+  } catch (e) { console.error(e); await fb.signOut(auth); say("liErr", authMsg(e)); }
+});
+
+// ---------- administrar ----------
+let lastLink = "";
+$("admForm").onsubmit = async ev => {
+  ev.preventDefault(); say("admErr", ""); $("admShare").classList.add("hidden");
+  const u = normUser($("admUser").value);
+  if (!USER_RE.test(u)) return say("admErr", "El usuario debe tener entre 3 y 20 caracteres: letras minúsculas, números, punto, guion o guion bajo (sin espacios ni tildes).");
+  busy("admGo", true, "Creando…");
+  try {
+    const existing = await fb.getDoc(fb.doc(db, "usernames", u));
+    const t = newToken(); const exp = new Date(Date.now() + 7 * 864e5);
+    await fb.setDoc(fb.doc(db, "invites", t), { username: u, used: false, usedBy: null, expires: fb.Timestamp.fromDate(exp), createdAt: fb.serverTimestamp(), createdBy: me.uid });
+    lastLink = `${location.origin}${location.pathname}?inv=${t}`;
+    const reset = existing.exists();
+    const msg = reset
+      ? `Hola! Este es tu link para crear una nueva contraseña en el Generador RELIX. Tu usuario es: ${u}\n${lastLink}\n(Válido hasta el ${fmtDate(exp)}.)`
+      : `Hola! Te invito al Generador RELIX. Tu usuario es: ${u}\nEntra a este link para crear tu contraseña:\n${lastLink}\n(Válido hasta el ${fmtDate(exp)}.)`;
+    $("admShareText").textContent = reset ? `El usuario «${u}» ya existe: este link le permite crear una contraseña nueva (la anterior deja de servir).` : `Invitación creada para «${u}». Envíale el link:`;
+    $("admLink").textContent = lastLink;
+    $("admWsp").href = "https://wa.me/?text=" + encodeURIComponent(msg);
+    $("admCopied").textContent = "";
+    $("admShare").classList.remove("hidden");
+    $("admUser").value = "";
+    renderAdmin();
+  } catch (e) { console.error(e); say("admErr", authMsg(e)); }
+  finally { busy("admGo", false); }
+};
+$("admCopy").onclick = async () => { try { await navigator.clipboard.writeText(lastLink); $("admCopied").textContent = "Link copiado."; } catch (e) { $("admCopied").textContent = "No se pudo copiar: selecciona el link y cópialo a mano."; } };
+
+function item(title, tagText, tagCls, meta, actions) {
+  const li = document.createElement("li"); li.className = "saved-item";
+  const info = document.createElement("div"); info.className = "saved-info";
+  const top = document.createElement("div"); top.className = "saved-top";
+  const b = document.createElement("b"); b.textContent = title;
+  const tg = document.createElement("span"); tg.className = "tag " + tagCls; tg.textContent = tagText;
+  top.append(b, tg);
+  const m = document.createElement("div"); m.className = "muted"; m.textContent = meta;
+  info.append(top, m);
+  const act = document.createElement("div"); act.className = "saved-actions"; actions.forEach(a => act.append(a));
+  li.append(info, act); return li;
+}
+function btn(label, cls, fn) { const b = document.createElement("button"); b.type = "button"; b.className = "btn " + cls; b.textContent = label; b.onclick = fn; return b; }
+let pendingAdm = null;
+async function renderAdmin() {
+  if (!me || !me.admin) return;
+  say("admListErr", "");
+  try {
+    const [us, inv, names] = await Promise.all([fb.getDocs(fb.collection(db, "users")), fb.getDocs(fb.collection(db, "invites")), fb.getDocs(fb.collection(db, "usernames"))]);
+    const current = {}; names.forEach(d => { current[d.id] = d.data().uid; });
+    const ul = $("admUsers"); ul.innerHTML = "";
+    const rows = []; us.forEach(d => { if (current[d.data().username] === d.id) rows.push({ id: d.id, ...d.data() }); });
+    rows.sort((a, b) => a.username.localeCompare(b.username));
+    if (!rows.length) ul.innerHTML = '<li class="muted">Todavía no hay personas registradas.</li>';
+    for (const r of rows) {
+      const since = r.createdAt ? fmtDate(r.createdAt.toDate()) : "";
+      const self = r.id === me.uid;
+      const acts = [];
+      if (!self && pendingAdm === r.id) {
+        const q = document.createElement("span"); q.className = "confirm"; q.textContent = "¿Quitarle el acceso?";
+        acts.push(q, btn("Sí, quitar", "btn-danger", async () => { try { await fb.updateDoc(fb.doc(db, "users", r.id), { active: false }); } catch (e) { say("admListErr", authMsg(e)); } pendingAdm = null; renderAdmin(); }), btn("Cancelar", "btn-sec", () => { pendingAdm = null; renderAdmin(); }));
+      } else if (!self) {
+        acts.push(r.active ? btn("Quitar acceso", "btn-sec", () => { pendingAdm = r.id; renderAdmin(); })
+                           : btn("Devolver acceso", "btn-sec", async () => { try { await fb.updateDoc(fb.doc(db, "users", r.id), { active: true }); } catch (e) { say("admListErr", authMsg(e)); } renderAdmin(); }));
+      }
+      ul.append(item(r.username, self ? "Tú (administrador)" : r.active ? "Con acceso" : "Sin acceso", r.active ? "ok" : "off", since ? `Registrado el ${since}` : "", acts));
+    }
+    const il = $("admInvites"); il.innerHTML = "";
+    const invs = []; inv.forEach(d => invs.push({ id: d.id, ...d.data() }));
+    invs.sort((a, b) => (b.createdAt ? b.createdAt.toMillis() : 0) - (a.createdAt ? a.createdAt.toMillis() : 0));
+    if (!invs.length) il.innerHTML = '<li class="muted">No hay invitaciones.</li>';
+    const now = new Date();
+    for (const i of invs.slice(0, 30)) {
+      const exp = i.expires.toDate();
+      const st = i.used ? ["Usada", "ok"] : exp < now ? ["Vencida", "off"] : ["Pendiente", "wait"];
+      const acts = [];
+      if (!i.used && exp >= now) {
+        const link = `${location.origin}${location.pathname}?inv=${i.id}`;
+        acts.push(btn("Copiar link", "btn-sec", async e => { try { await navigator.clipboard.writeText(link); e.target.textContent = "Copiado"; } catch (x) { e.target.textContent = "No se pudo"; } }));
+      }
+      acts.push(btn("Eliminar", "btn-sec", async () => { try { await fb.deleteDoc(fb.doc(db, "invites", i.id)); } catch (e) { say("admListErr", authMsg(e)); } renderAdmin(); }));
+      il.append(item(i.username, st[0], st[1], `Creada el ${i.createdAt ? fmtDate(i.createdAt.toDate()) : "—"} · vence el ${fmtDate(exp)}`, acts));
+    }
+  } catch (e) { console.error(e); say("admListErr", authMsg(e)); }
+}
+window.ACCOUNTS = { renderAdmin };
+}
 </script>
 </body>
 </html>

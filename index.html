@@ -8,25 +8,26 @@
 <style>
   /* Layout: una columna angosta de tarjetas (subir → generando → listo), cabecera con los colores del Excel */
   :root {
-    --deep: #153A4A; --teal: #1F6E80; --soft: #E8F1F4; --line: #CDDBE1;
-    --green: #278C5C; --red: #CD4034; --gray: #5E6E76; --txt: #283036; --bg: #F3F7F8;
-    --card: #FFFFFF; --drop: #FBFDFD; --on-deep: #FFFFFF; --sub: #B9D3DC;
-    --ok-bg: #EAF5EF; --ok-line: #C3E2D1; --err-bg: #FBECEA; --err-line: #F0C7C2; --disabled: #A9BEC6;
+    --deep: #047857; --teal: #059669; --accent2: #34D399; --soft: #E3F6EC; --line: #C6E6D6;
+    --green: #15803D; --red: #DC2626; --gray: #55736A; --txt: #12302A; --bg: #F1F9F5;
+    --card: #FFFFFF; --drop: #F8FDFA; --on-deep: #FFFFFF; --sub: #C9F5E0;
+    --amber: #F59E0B; --on-amber: #1F1300; --on-teal: #FFFFFF;
+    --ok-bg: #E7F7EE; --ok-line: #BFE6CF; --err-bg: #FDECEC; --err-line: #F5C2C2; --disabled: #A8C9BB;
     --font: "Segoe UI", "Inter", system-ui, -apple-system, sans-serif;
   }
   @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
-    --deep: #0F2C38; --teal: #3A93A6; --soft: #1C2E35; --line: #30464F;
-    --green: #4FB884; --red: #E26A5E; --gray: #9AAAB1; --txt: #E3ECEF; --bg: #111A1E;
-    --card: #172328; --drop: #15232A; --on-deep: #FFFFFF; --sub: #9FC2CE;
-    --ok-bg: #16302A; --ok-line: #2A5A47; --err-bg: #3A1F1C; --err-line: #6B3530; --disabled: #3B5058; color-scheme: dark } }
+    --deep: #065F46; --teal: #10B981; --accent2: #34D399; --soft: #0F2E27; --line: #1E4A3F; --amber: #F59E0B; --on-amber: #1F1300; --on-teal: #04261C;
+    --green: #4ADE80; --red: #F87171; --gray: #9DBDB2; --txt: #E6F6EF; --bg: #071A17;
+    --card: #0C2621; --drop: #0A221D; --on-deep: #FFFFFF; --sub: #A7F3D0;
+    --ok-bg: #0F3324; --ok-line: #1F6B47; --err-bg: #3A1A1A; --err-line: #7A2E2E; --disabled: #2E5247; color-scheme: dark } }
   :root[data-theme="dark"] {
-    --deep: #0F2C38; --teal: #3A93A6; --soft: #1C2E35; --line: #30464F;
-    --green: #4FB884; --red: #E26A5E; --gray: #9AAAB1; --txt: #E3ECEF; --bg: #111A1E;
-    --card: #172328; --drop: #15232A; --on-deep: #FFFFFF; --sub: #9FC2CE;
-    --ok-bg: #16302A; --ok-line: #2A5A47; --err-bg: #3A1F1C; --err-line: #6B3530; --disabled: #3B5058; color-scheme: dark }
+    --deep: #065F46; --teal: #10B981; --accent2: #34D399; --soft: #0F2E27; --line: #1E4A3F; --amber: #F59E0B; --on-amber: #1F1300; --on-teal: #04261C;
+    --green: #4ADE80; --red: #F87171; --gray: #9DBDB2; --txt: #E6F6EF; --bg: #071A17;
+    --card: #0C2621; --drop: #0A221D; --on-deep: #FFFFFF; --sub: #A7F3D0;
+    --ok-bg: #0F3324; --ok-line: #1F6B47; --err-bg: #3A1A1A; --err-line: #7A2E2E; --disabled: #2E5247; color-scheme: dark }
   * { box-sizing: border-box; }
   body { margin: 0; font-family: var(--font); color: var(--txt); background: var(--bg); }
-  header { background: var(--deep); color: var(--on-deep); padding-block: 22px 18px; border-bottom: 4px solid var(--teal); }
+  header { background: var(--deep); color: var(--on-deep); padding-block: 22px 18px; border-bottom: 4px solid var(--accent2); }
   .wrap { max-width: 760px; margin: 0 auto; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
   header h1 { margin: 0; font-size: 22px; font-weight: 600; letter-spacing: .2px; text-wrap: balance; }
   header p { margin: 4px 0 0; color: var(--sub); font-size: 14px; }
@@ -44,7 +45,7 @@
   .chip button { margin-left: auto; border: 0; background: none; color: var(--gray); cursor: pointer; font-size: 13px; text-decoration: underline; }
   .btn { display: inline-block; border: 0; border-radius: 8px; padding: 11px 22px; font: 600 14px var(--font); cursor: pointer; text-decoration: none; }
   .btn:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
-  .btn-main { background: var(--teal); color: #fff; }
+  .btn-main { background: var(--teal); color: var(--on-teal); }
   .btn-main:hover { filter: brightness(.9); }
   .btn-main:disabled { background: var(--disabled); cursor: default; filter: none; }
   .btn-sec { background: var(--card); color: var(--txt); border: 1px solid var(--line); }
@@ -76,10 +77,12 @@
   .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 18px; }
   .tile { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; text-align: left; background: var(--card); color: var(--txt); border: 1px solid var(--line); border-radius: 12px; padding: 26px 24px; cursor: pointer; font-family: var(--font); transition: border-color .15s, transform .15s; min-width: 0; }
   .tile:hover, .tile:focus-visible { border-color: var(--teal); outline: none; transform: translateY(-1px); }
-  .tile-icon { width: 46px; height: 46px; border-radius: 10px; background: var(--soft); color: var(--teal); display: grid; place-items: center; margin-bottom: 6px; }
+  .tile-icon { width: 46px; height: 46px; border-radius: 10px; background: var(--teal); color: var(--on-teal); display: grid; place-items: center; margin-bottom: 6px; }
+  .tile-icon.amber { background: var(--amber); color: var(--on-amber); }
+  .tile:hover .tile-icon.amber, .tile:focus-visible .tile-icon.amber { filter: brightness(1.05); }
   .tile-title { font-size: 18px; font-weight: 600; display: flex; align-items: center; gap: 8px; }
   .tile-text { font-size: 14px; color: var(--gray); line-height: 1.45; }
-  .count { font-size: 12px; font-weight: 600; background: var(--teal); color: #fff; border-radius: 999px; padding: 1px 8px; }
+  .count { font-size: 12px; font-weight: 600; background: var(--teal); color: var(--on-teal); border-radius: 999px; padding: 1px 8px; }
   .count:empty { display: none; }
   .saved-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap; }
   .saved-head > div { min-width: 0; flex: 1 1 280px; }
@@ -115,7 +118,7 @@
         <span class="tile-text">Sube el control diario de cuadrillas y genera el análisis por día y el resumen semanal.</span>
       </button>
       <button class="tile" id="tileSaved" type="button">
-        <span class="tile-icon"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
+        <span class="tile-icon amber"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg></span>
         <span class="tile-title">Excels guardados <span class="count" id="savedCount"></span></span>
         <span class="tile-text" id="savedHint">Los análisis que has generado en este navegador, para descargarlos de nuevo.</span>
       </button>

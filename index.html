@@ -229,8 +229,8 @@
       <input type="file" id="file" accept=".xlsx,.xlsm">
       <div class="chip" id="chip"><span>📄</span><b id="chipName"></b><span class="muted" id="chipSize"></span><button id="chipX" type="button">Quitar</button></div>
       <ul class="req">
-        <li>Debe tener una hoja llamada <b>Hoja1</b>, con encabezados en la fila 5 y datos desde la fila 6.</li>
-        <li>Fechas en la columna B y horas en E a I (como la planilla RELIX).</li>
+        <li>Cualquier nombre de hoja. Se reconocen las columnas por su encabezado, en cualquier orden: Fecha, Cuadrilla, Llegada al punto, Inicio bloqueo, Disponibilidad Equipo Relix, Disponibilidad Excavadora e Inicio Trabajos.</li>
+        <li>Las fechas y horas deben ser de Excel (no texto).</li>
       </ul>
       <div class="note hidden" id="pickErr" role="alert"></div>
       <div class="actions"><button class="btn btn-main" id="go" type="button" disabled>Generar análisis</button></div>
@@ -257,6 +257,7 @@
     <section class="card hidden" id="cardErr">
       <h2 class="err-title">✖ No se pudo generar</h2>
       <div class="msg err" id="errMsg"></div>
+      <div class="actions" id="errSheets"></div>
       <div class="actions"><button class="btn btn-main" id="retry" type="button">Probar con otro archivo</button></div>
     </section>
   </section>
@@ -811,7 +812,7 @@
 
 </script>
 <script>
-/* Generador RELIX · port a JavaScript de generar_por_dia.ps1 (etapa 1: Datos Hoja1 + tablas de Análisis por día) */
+/* Generador RELIX · port a JavaScript de generar_por_dia.ps1 (etapa 1: Datos + tablas de Análisis por día) */
 (function (R) {
   'use strict';
   const X = R.xlsx;
@@ -833,9 +834,9 @@
 
   const INDDEF = [
     { s: 'L · Llegada', c: 'L', t: 'L · Desviación de llegada', n: '(−) llegada anticipada · (+) llegada tardía · ideal 08:40', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas llegaron a las 08:40 o antes"', favJs: v => v <= 0 },
-    { s: 'M · Documental / charla', c: 'M', t: 'M · Preparación documental / charla', n: 'Tiempo desde la llegada hasta tener el equipo Relix disponible · máx. 30 min', crit: `"<="&'Datos Hoja1'!$F$2`, fav: `{v}<='Datos Hoja1'!$F$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos"', favJs: (v, p) => v <= p.maxDoc },
+    { s: 'M · Documental / charla', c: 'M', t: 'M · Preparación documental / charla', n: 'Tiempo desde la llegada hasta tener el equipo Relix disponible · máx. 30 min', crit: `"<="&'Datos'!$F$2`, fav: `{v}<='Datos'!$F$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos"', favJs: (v, p) => v <= p.maxDoc },
     { s: 'N · Inicio de trabajo', c: 'N', t: 'N · Desviación de inicio de trabajo', n: '(−) inicio anticipado · (+) inicio tardío · ideal 09:20', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas iniciaron a las 09:20 o antes"', favJs: v => v <= 0 },
-    { s: 'O · Preparación real', c: 'O', t: 'O · Tiempo real de preparación', n: 'Preparación = Inicio − Llegada · máximo 30 min · el paréntesis en Inicio es la diferencia con 09:20', crit: `"<="&'Datos Hoja1'!$H$2`, fav: `{v}<='Datos Hoja1'!$H$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos (llegada → inicio)"', favJs: (v, p) => v <= p.maxPrep },
+    { s: 'O · Preparación real', c: 'O', t: 'O · Tiempo real de preparación', n: 'Preparación = Inicio − Llegada · máximo 30 min · el paréntesis en Inicio es la diferencia con 09:20', crit: `"<="&'Datos'!$H$2`, fav: `{v}<='Datos'!$H$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos (llegada → inicio)"', favJs: (v, p) => v <= p.maxPrep },
     { s: 'P · Excavadora', c: 'P', t: 'P · Retraso excavadora', n: '(−) excavadora retrasada respecto del equipo Relix · (+) llegada anticipada', crit: '">=0"', fav: '{v}>=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MIN', lec: '" frentes sin retraso por excavadora"', favJs: v => v >= 0 },
     { s: 'Q · Bloqueo', c: 'Q', t: 'Q · Retraso bloqueo', n: '(−) bloqueo retrasado respecto del equipo Relix · (+) bloqueo anticipado', crit: '">=0"', fav: '{v}>=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MIN', lec: '" frentes sin retraso por bloqueo"', favJs: v => v >= 0 }
   ];
@@ -844,34 +845,89 @@
 
   function box(rg) { rg.border('all', thin(C.LINE)); for (const e of ['left', 'top', 'bottom', 'right']) rg.border(e, thin(C.TEAL)); return rg; }
 
-  async function build(buf, onProgress) {
+  // Las columnas se reconocen por el nombre del encabezado: ni el nombre de la hoja ni el orden importan.
+  // El orden de FIELDS es el orden interno (A:K) con el que se arma la copia de datos y las fórmulas.
+  const FIELDS = [
+    { k: 'n', n: 'N°', test: t => /^n\s*[°º.]?$/.test(t) || t.startsWith('numero') },
+    { k: 'fecha', n: 'Fecha', req: true, test: t => t.includes('fecha') },
+    { k: 'actividad', n: 'Actividad / frente', test: t => t.includes('actividad') || t.includes('frente') },
+    { k: 'cuadrilla', n: 'Cuadrilla', req: true, test: t => t.includes('cuadrilla') },
+    { k: 'llegada', n: 'Llegada al punto', req: true, test: t => t.includes('llegada') },
+    { k: 'bloqueo', n: 'Inicio bloqueo', req: true, test: t => t.includes('bloqueo') },
+    { k: 'equipo', n: 'Disponibilidad Equipo Relix', req: true, test: t => t.includes('equipo') },
+    { k: 'excavadora', n: 'Disponibilidad Excavadora Punto', req: true, test: t => t.includes('excavadora') },
+    { k: 'inicio', n: 'Inicio Trabajos', req: true, test: t => t.includes('inicio') && t.includes('trabajo') },
+    { k: 'retrasos', n: 'Retrasos', test: t => t === 'retrasos' || t === 'retraso' },
+    { k: 'obs', n: 'Observaciones', test: t => t.includes('observac') }
+  ];
+  const norm = s => String(s).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/\s+/g, ' ').trim();
+  function headerMap(s, r) {
+    const map = {};
+    for (let c = 1; c <= Math.min(s.maxCol, 60); c++) {
+      const t = norm(s.text(r, c));
+      // columnas ya calculadas (L:Q de la planilla): no son datos de entrada
+      if (!t || /desviacion|^tiempo|^retraso (excavadora|bloqueo)/.test(t)) continue;
+      const f = FIELDS.find(f => !map[f.k] && f.test(t));
+      if (f) map[f.k] = c;
+    }
+    return map;
+  }
+  async function locate(book, wanted) {
+    const found = [];
+    for (const name of book.sheetNames) {
+      const s = await book.sheet(name);
+      if (!s) continue;
+      for (let r = 1; r <= Math.min(s.maxRow, 30); r++) {
+        const map = headerMap(s, r);
+        if (!(map.fecha && map.cuadrilla && map.llegada)) continue;
+        let dates = 0; for (let i = r + 1; i <= s.maxRow; i++) if (isNum(s.get(i, map.fecha))) dates++;
+        found.push({ name, s, r, map, dates });
+        break;
+      }
+    }
+    if (!found.length) throw new UserError(`No encontré ninguna hoja con los encabezados del control de cuadrillas (Fecha, Cuadrilla, Llegada al punto…). Hojas del archivo: ${book.sheetNames.join(', ')}.`);
+    let cands = found.filter(f => f.dates > 0);
+    if (!cands.length) throw new UserError(`La hoja "${found[0].name}" no tiene registros con fecha debajo de los encabezados. Las fechas deben ser fechas de Excel, no texto.`);
+    if (wanted) cands = cands.filter(f => f.name === wanted);
+    if (cands.length > 1) {
+      const err = new UserError('Encontré varias hojas con datos de cuadrillas. ¿Cuál quieres usar?');
+      err.sheets = cands.map(f => f.name);
+      throw err;
+    }
+    const hit = cands[0];
+    const missing = FIELDS.filter(f => f.req && !hit.map[f.k]).map(f => `"${f.n}"`);
+    if (missing.length) throw new UserError(`En la hoja "${hit.name}" (encabezados en la fila ${hit.r}) falta la columna ${missing.join(', ')}. Revisa el nombre del encabezado.`);
+    return hit;
+  }
+
+  async function build(buf, onProgress, opts) {
     const say = async t => { if (onProgress) onProgress(t); await tick(); };
     await say('Leyendo el archivo');
     let book;
     try { book = await X.readWorkbook(buf); } catch (e) { throw new UserError('No se pudo leer el archivo. Revisa que sea un Excel .xlsx o .xlsm y que no esté dañado ni protegido con contraseña. (Los .xls antiguos hay que abrirlos en Excel y guardarlos como .xlsx).'); }
-    const s1 = await book.sheet('Hoja1');
-    if (!s1) throw new UserError(`El archivo no tiene una hoja llamada "Hoja1". Hojas encontradas: ${book.sheetNames.join(', ')}.`);
-    const chk = [{ c: 2, L: 'B', k: 'fecha', n: 'Fecha' }, { c: 4, L: 'D', k: 'cuadrilla', n: 'Cuadrilla' }, { c: 5, L: 'E', k: 'llegada', n: 'Llegada al punto' }, { c: 9, L: 'I', k: 'inicio', n: 'Inicio Trabajos' }];
-    const bad = chk.filter(h => !s1.text(5, h.c).toLowerCase().includes(h.k)).map(h => `${h.L}5 debería decir "${h.n}" (dice "${s1.text(5, h.c)}")`);
-    if (bad.length) throw new UserError('Hoja1 no tiene el formato esperado (encabezados en la fila 5). ' + bad.join('; ') + '.');
-    const has = (r, c) => { const v = s1.get(r, c); return v !== null && v !== ''; };
-    let lastRow = 0; for (let r = s1.maxRow; r >= 1; r--) { if (has(r, 1) || has(r, 2)) { lastRow = r; break; } }
-    if (lastRow < 6) throw new UserError('Hoja1 no tiene registros (los datos deben empezar en la fila 6).');
-    let nDates = 0; for (let r = 6; r <= lastRow; r++) if (isNum(s1.get(r, 2))) nDates++;
-    if (!nDates) throw new UserError('No se encontraron fechas válidas en la columna B (Fecha) de Hoja1. Las fechas deben ser fechas de Excel, no texto.');
+    const hit = await locate(book, opts && opts.sheet);
+    // Vista de la hoja en el orden interno: encabezados en la fila 5, datos desde la 6.
+    const src = hit.s, off = hit.r - 5, col = c => hit.map[FIELDS[c - 1].k];
+    const s1 = {
+      maxRow: src.maxRow - off,
+      get(r, c) { const sc = col(c); if (sc) return src.get(r + off, sc); return r === 5 ? FIELDS[c - 1].n : null; },
+      fmt(r, c) { const sc = col(c); return sc ? src.fmt(r + off, sc) : { id: 0, code: 'General' }; }
+    };
+    const has = (r, c) => { if (!col(c)) return false; const v = s1.get(r, c); return v !== null && v !== ''; };
+    let lastRow = 0; for (let r = s1.maxRow; r >= 6; r--) { if (has(r, 1) || has(r, 2)) { lastRow = r; break; } }
 
     const wb = new X.Workbook();
     const an = wb.add('Análisis por día', BASE);
-    const dt = wb.add('Datos Hoja1', BASE);
+    const dt = wb.add('Datos', BASE);
     const P = { lleg: (8 * 60 + 40) / 1440, ini: (9 * 60 + 20) / 1440, maxDoc: 30, maxPrep: 30 };
 
     // ================= DATOS =================
-    dt.R('A1').v1('Copia de Hoja1 (A:K) · columnas L:Q recalculadas en minutos').font({ b: true, sz: 12 });
+    dt.R('A1').v1(`Copia de «${hit.name}» (columnas ordenadas) · L:Q recalculadas en minutos`).font({ b: true, sz: 12 });
     dt.R('A2').v1('Llegada ideal'); dt.R('B2').v1(P.lleg); dt.R('C2').v1('Inicio ideal'); dt.R('D2').v1(P.ini);
     dt.R('E2').v1('Máx. documental (min)'); dt.R('F2').v1(P.maxDoc); dt.R('G2').v1('Máx. preparación real (min)'); dt.R('H2').v1(P.maxPrep);
     for (const a of ['B2', 'D2', 'F2', 'H2']) dt.R(a).fill(C.PARAM).font({ color: C.BLUE });
     dt.R('B2').numFmt('hh:mm'); dt.R('D2').numFmt('hh:mm');
-    dt.R('I2').v1('Valores de Hoja1 (L4, N4, M4). Editables.').font({ i: true });
+    dt.R('I2').v1('Valores de referencia. Editables.').font({ i: true });
     // valores + formatos numéricos de Hoja1 A5:K(lastRow) -> A4
     const D = {}; // D[row][col] valores de Datos
     for (let sr = 5; sr <= lastRow; sr++) {
@@ -946,7 +1002,7 @@
       ['L', 'M', 'N', 'O', 'P', 'Q'].forEach((L, i) => { const x = dt.cell(r, 12 + i); x.f = fm[L]; x.v = v[L]; });
     }
     dt.view.grid = false;
-    const DUP = `'Datos Hoja1'!$R$${dFirst}:$R$${dLast}`;
+    const DUP = `'Datos'!$R$${dFirst}:$R$${dLast}`;
     const txt = (r, c) => D[r][c] == null ? '' : String(D[r][c]);
 
     // ================= ANÁLISIS =================
@@ -956,7 +1012,7 @@
     for (let c = 21; c <= 26; c++) { an.setColWidth(c, W(8)); an.colStyle[c] = { font: { name: FONT, sz: 10, color: C.GRAY } }; an.hidden.add(c); }
 
     an.R('B1').v1('DESVIACIONES OPERACIONALES POR DÍA').font({ sz: 20, b: true, color: C.DEEP });
-    an.R('B2').v1('Fuente: Hoja1 · columnas L a Q · un bloque por día con el análisis de cada columna. Tablas en H:min, gráficos en minutos.').font({ color: C.GRAY });
+    an.R('B2').v1(`Fuente: ${hit.name} · columnas L a Q · un bloque por día con el análisis de cada columna. Tablas en H:min, gráficos en minutos.`).font({ color: C.GRAY });
     an.rowH[1] = 34;
 
     // ---- Vista general ----
@@ -967,13 +1023,13 @@
     an.R(`B${r0 + 1}:K${r0 + 1}`).font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ h: 'center', wrap: true });
     an.rowH[r0 + 1] = 30;
     let rr = r0 + 2;
-    const DB = `'Datos Hoja1'!$B$${dFirst}:$B$${dLast}`;
+    const DB = `'Datos'!$B$${dFirst}:$B$${dLast}`;
     for (const dk of days.keys()) {
       an.R(`B${rr}`).v1(+dk).numFmt('dddd dd-mm');
       an.R(`C${rr}`).formula(`COUNTIFS(${DB},B${rr},${DUP},"No")`);
       const map = { D: 'L', E: 'M', F: 'N', G: 'O', H: 'P', I: 'Q' };
-      for (const k in map) { const dc = map[k]; const rgx = `'Datos Hoja1'!$${dc}$${dFirst}:$${dc}$${dLast}`; an.R(`${k}${rr}`).formula(`IFERROR(${HM(`ROUND(AVERAGEIFS(${rgx},${DB},$B${rr},${DUP},"No"),0)`)},"N/A")`); }
-      const NR = `'Datos Hoja1'!$N$${dFirst}:$N$${dLast}`;
+      for (const k in map) { const dc = map[k]; const rgx = `'Datos'!$${dc}$${dFirst}:$${dc}$${dLast}`; an.R(`${k}${rr}`).formula(`IFERROR(${HM(`ROUND(AVERAGEIFS(${rgx},${DB},$B${rr},${DUP},"No"),0)`)},"N/A")`); }
+      const NR = `'Datos'!$N$${dFirst}:$N$${dLast}`;
       an.R(`K${rr}`).formula(`IFERROR(COUNTIFS(${DB},$B${rr},${NR},"<=0",${DUP},"No")/C${rr},0)`).numFmt('0%');
       rr++;
     }
@@ -983,7 +1039,7 @@
     box(an.R(`B${r0 + 1}:K${vEnd}`));
     an.R(`K${r0 + 2}:K${vEnd}`).cfDataBar(C.GREEN, 0, 1);
     an.R(`B${r0 + 2}:K${vEnd}`).rowHeight(20);
-    an.R(`B${vEnd + 1}`).v1('Promedios del día en H:min. Signos como en Hoja1: en L y N (−) es anticipado; en P y Q (−) es espera por excavadora / bloqueo.').font({ i: true, color: C.GRAY, sz: 9 });
+    an.R(`B${vEnd + 1}`).v1('Promedios del día en H:min. Signos como en la planilla: en L y N (−) es anticipado; en P y Q (−) es espera por excavadora / bloqueo.').font({ i: true, color: C.GRAY, sz: 9 });
 
     // ---- Bloques por día ----
     let row = vEnd + 4;
@@ -1030,15 +1086,15 @@
         const ordRows = numRows.concat(naRows); const nNum = numRows.length;
         for (let k = 0; k < n; k++) {
           const r2 = first + k; const src = ordRows[k];
-          an.R(`${cN}${r2}`).formula(`'Datos Hoja1'!$D$${src}&IF('Datos Hoja1'!$S$${src}="Sí"," (2)","")`);
-          an.R(`${hV}${r2}`).formula(`'Datos Hoja1'!$${indi.c}$${src}`);
+          an.R(`${cN}${r2}`).formula(`'Datos'!$D$${src}&IF('Datos'!$S$${src}="Sí"," (2)","")`);
+          an.R(`${hV}${r2}`).formula(`'Datos'!$${indi.c}$${src}`);
           an.R(`${colHM}${r2}`).formula(HM(`${hV}${r2}`));
           const fv = indi.fav.replace('{v}', `${hV}${r2}`);
           an.R(`${cE}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},"${indi.ok}","${indi.bad}"),IF(${hV}${r2}="Reingreso","— Reingreso","— No aplica"))`);
           an.R(`${hF}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},ABS(${hV}${r2}),NA()),NA())`);
           an.R(`${hB}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},NA(),ABS(${hV}${r2})),NA())`);
           if (cX) {
-            const eref = `'Datos Hoja1'!$E$${src}`, iref = `'Datos Hoja1'!$I$${src}`, nref = `'Datos Hoja1'!$N$${src}`;
+            const eref = `'Datos'!$E$${src}`, iref = `'Datos'!$I$${src}`, nref = `'Datos'!$N$${src}`;
             an.R(`${cLl}${r2}`).formula(`IF(ISNUMBER(${eref}),TEXT(${eref},"hh:mm"),"N/A")`);
             an.R(`${cX}${r2}`).formula(`IF(ISNUMBER(${iref}),TEXT(${iref},"hh:mm")&IF(ISNUMBER(${nref}),"  ("&IF(${nref}>0,"+",IF(${nref}<0,"-",""))&TEXT(ABS(${nref})/1440,"h:mm")&")",""),"N/A")`);
           }
@@ -1067,7 +1123,7 @@
         an.R(`${colHM}${st + 1}`).formula(`IF(COUNT(${VR})=0,"N/A",COUNTIF(${VR},${crit})&" de "&COUNT(${VR}))`);
         an.R(`${cE}${st + 1}`).formula(`IF(COUNT(${VR})=0,"",COUNTIF(${VR},${crit})/COUNT(${VR}))`).numFmt('0%');
         if (cX) {
-          const nList = ordRows.map(s => `'Datos Hoja1'!$N$${s}`).join(','), eList = ordRows.map(s => `'Datos Hoja1'!$E$${s}`).join(','), iList = ordRows.map(s => `'Datos Hoja1'!$I$${s}`).join(',');
+          const nList = ordRows.map(s => `'Datos'!$N$${s}`).join(','), eList = ordRows.map(s => `'Datos'!$E$${s}`).join(','), iList = ordRows.map(s => `'Datos'!$I$${s}`).join(',');
           const nAvg = `ROUND(AVERAGE(${nList}),0)`;
           an.R(`${cLl}${st}`).formula(`IFERROR(TEXT(AVERAGE(${eList}),"hh:mm"),"N/A")`);
           an.R(`${cX}${st}`).formula(`IFERROR(TEXT(AVERAGE(${iList}),"hh:mm")&"  ("&IF(${nAvg}>0,"+",IF(${nAvg}<0,"-",""))&TEXT(ABS(${nAvg})/1440,"h:mm")&")","N/A")`);
@@ -1205,7 +1261,7 @@
     ws.R('B5').v1('Indicador'); dkeys.forEach((dk, j) => ws.cell(5, cDay0 + j).v = dayLbl[dk]); ws.cell(5, cSem).v = 'Semana';
     ws.R(`B5:${LS}5`).font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ h: 'center' }); ws.rowH[5] = 22;
     INDDEF.forEach((indi, ii) => {
-      const qr = 6 + ii; const rngC = `'Datos Hoja1'!$${indi.c}$${dFirst}:$${indi.c}$${dLast}`;
+      const qr = 6 + ii; const rngC = `'Datos'!$${indi.c}$${dFirst}:$${indi.c}$${dLast}`;
       ws.cell(qr, 2).v = indi.s;
       for (let j = 0; j <= nDays; j++) {
         const dcrit = j < nDays ? `${DB},${dkeys[j]},` : '';
@@ -1222,7 +1278,7 @@
     // ---- un bloque por letra ----
     let wrow = 15; const wJobs = [];
     INDDEF.forEach((indi, ii) => {
-      const c = indi.c; const rngC = `'Datos Hoja1'!$${c}$${dFirst}:$${c}$${dLast}`;
+      const c = indi.c; const rngC = `'Datos'!$${c}$${dFirst}:$${c}$${dLast}`;
       ws.R(`B${wrow}:${LE}${wrow}`).merge().v1(indi.t).font({ b: true, sz: 12, color: C.DEEP }).fill(C.SOFT).align({ indent: 1 }).border('left', { style: 'thick', color: C.TEAL });
       ws.rowH[wrow] = 24;
       ws.R(`B${wrow + 1}:${LE}${wrow + 1}`).merge().v1(indi.n).font({ sz: 9, color: C.GRAY, i: true }).align({ indent: 1 });
@@ -1235,7 +1291,7 @@
           const cell = ws.cell(wr, cDay0 + j); const stc = ws.cell(wr, stCol0 + j);
           const rk = cellMap.get(key + '|' + dk);
           if (rk != null) {
-            const ref = `'Datos Hoja1'!$${c}$${rk}`;
+            const ref = `'Datos'!$${c}$${rk}`;
             cell.f = HM(ref);
             if (keyBase[key] !== key && (c === 'L' || c === 'N')) { cell.st.font = Object.assign({}, cell.st.font, { color: C.GRAY, i: true }); }
             stc.f = `IF(ISNUMBER(${ref}),IF(${indi.fav.replace('{v}', ref)},1,2),0)`;
@@ -1499,13 +1555,13 @@ function progress(s) {
   $("barFill").style.width = pct(s) + "%";
 }
 
-async function generate(f) {
+async function generate(f, sheet) {
   steps.length = 0;
   showCard("cardWork"); $("workFile").textContent = "Archivo: " + f.name; $("barFill").style.width = "3%"; $("steps").innerHTML = "";
   const t0 = performance.now();
   try {
     const buf = await f.arrayBuffer();
-    const res = await RELIX.relix.build(buf, progress);
+    const res = await RELIX.relix.build(buf, progress, { sheet });
     $("barFill").style.width = "100%";
     lastRes = res;
     const secs = ((performance.now() - t0) / 1000).toFixed(1);
@@ -1525,7 +1581,7 @@ async function generate(f) {
     return res;
   } catch (e) {
     console.error(e);
-    fail(e instanceof RELIX.relix.UserError ? e.message : "Ocurrió un problema inesperado al generar el análisis. Detalle técnico: " + (e && e.message ? e.message : e));
+    fail(e instanceof RELIX.relix.UserError ? e.message : "Ocurrió un problema inesperado al generar el análisis. Detalle técnico: " + (e && e.message ? e.message : e), e.sheets, f);
   }
 }
 
@@ -1550,7 +1606,13 @@ async function saveBlob(blob, name, note) {
 }
 $("dl").onclick = () => { if (lastRes) saveBlob(lastRes.blob, lastRes.name, m => { $("dlNote").textContent = m; $("dlNote").classList.toggle("hidden", !m); }); };
 $("go").onclick = () => { if (file) generate(file); };
-function fail(m) { $("errMsg").textContent = m; showCard("cardErr"); }
+// Si hay varias hojas posibles, se ofrece un botón por cada una.
+function fail(m, sheets, f) {
+  $("errMsg").textContent = m;
+  const box = $("errSheets"); box.innerHTML = "";
+  (sheets || []).forEach(n => { const b = document.createElement("button"); b.type = "button"; b.className = "btn btn-sec"; b.textContent = n; b.onclick = () => generate(f, n); box.append(b); });
+  showCard("cardErr");
+}
 $("again").onclick = startNew; $("retry").onclick = startNew;
 $("tileAdmin").onclick = () => view("viewAdmin");
 

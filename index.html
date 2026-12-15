@@ -833,14 +833,17 @@
   const isNum = v => typeof v === 'number' && isFinite(v);
 
   const INDDEF = [
-    { s: 'L · Llegada', c: 'L', t: 'L · Desviación de llegada', n: '(−) llegada anticipada · (+) llegada tardía · ideal 08:40', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas llegaron a las 08:40 o antes"', favJs: v => v <= 0 },
-    { s: 'M · Documental / charla', c: 'M', t: 'M · Preparación documental / charla', n: 'Tiempo desde la llegada hasta tener el equipo Relix disponible · máx. 30 min', crit: `"<="&'Datos'!$F$2`, fav: `{v}<='Datos'!$F$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos"', favJs: (v, p) => v <= p.maxDoc },
-    { s: 'N · Inicio de trabajo', c: 'N', t: 'N · Desviación de inicio de trabajo', n: '(−) inicio anticipado · (+) inicio tardío · ideal 09:20', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas iniciaron a las 09:20 o antes"', favJs: v => v <= 0 },
-    { s: 'O · Preparación real', c: 'O', t: 'O · Tiempo real de preparación', n: 'Preparación = Inicio − Llegada · máximo 30 min · el paréntesis en Inicio es la diferencia con 09:20', crit: `"<="&'Datos'!$H$2`, fav: `{v}<='Datos'!$H$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos (llegada → inicio)"', favJs: (v, p) => v <= p.maxPrep },
-    { s: 'P · Excavadora', c: 'P', t: 'P · Retraso excavadora', n: '(−) excavadora retrasada respecto del equipo Relix · (+) llegada anticipada', crit: '">=0"', fav: '{v}>=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MIN', lec: '" frentes sin retraso por excavadora"', favJs: v => v >= 0 },
-    { s: 'Q · Bloqueo', c: 'Q', t: 'Q · Retraso bloqueo', n: '(−) bloqueo retrasado respecto del equipo Relix · (+) bloqueo anticipado', crit: '">=0"', fav: '{v}>=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MIN', lec: '" frentes sin retraso por bloqueo"', favJs: v => v >= 0 }
+    { s: 'L · Llegada', c: 'L', t: 'L · Desviación de llegada', n: '(−) llegó antes · (+) llegó tarde · ideal 08:40', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas llegaron a las 08:40 o antes"', favJs: v => v <= 0 },
+    { s: 'M · Documental / charla', c: 'M', t: 'M · Preparación documental / charla', n: 'De la llegada a tener el equipo Relix · máx. 30 min · paréntesis: (+) se pasó, (−) ganó tiempo', crit: `"<="&'Datos'!$F$2`, fav: `{v}<='Datos'!$F$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos"', favJs: (v, p) => v <= p.maxDoc },
+    { s: 'N · Inicio de trabajo', c: 'N', t: 'N · Desviación de inicio de trabajo', n: '(−) partió antes · (+) partió tarde · ideal 09:20', crit: '"<=0"', fav: '{v}<=0', ok: '✔ A tiempo', bad: '✖ Tardío', lgOk: 'A tiempo', lgBad: 'Tardío', worst: 'MAX', lec: '" cuadrillas iniciaron a las 09:20 o antes"', favJs: v => v <= 0 },
+    { s: 'O · Preparación real', c: 'O', t: 'O · Tiempo real de preparación', n: 'Inicio − Llegada · máx. 30 min · paréntesis: diferencia con 30 min y con 09:20; (+) retraso, (−) ganó tiempo', crit: `"<="&'Datos'!$H$2`, fav: `{v}<='Datos'!$H$2`, ok: '✔ Dentro del máximo', bad: '✖ Excede', lgOk: 'Dentro del máximo', lgBad: 'Excede', worst: 'MAX', lec: '" cuadrillas prepararon en 30 min o menos (llegada → inicio)"', favJs: (v, p) => v <= p.maxPrep },
+    { s: 'P · Excavadora', c: 'P', t: 'P · Retraso excavadora', n: '(+) excavadora atrasada respecto del equipo Relix · (−) llegó antes', crit: '"<=0"', fav: '{v}<=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MAX', lec: '" frentes sin retraso por excavadora"', favJs: v => v <= 0 },
+    { s: 'Q · Bloqueo', c: 'Q', t: 'Q · Retraso bloqueo', n: '(+) bloqueo atrasado respecto del equipo Relix · (−) empezó antes', crit: '"<=0"', fav: '{v}<=0', ok: '✔ Sin retraso', bad: '✖ Con retraso', lgOk: 'Sin retraso', lgBad: 'Con retraso', worst: 'MAX', lec: '" frentes sin retraso por bloqueo"', favJs: v => v <= 0 }
   ];
   const HM = r => `IF(ISNUMBER(${r}),IF(${r}<0,"-","")&TEXT(ABS(${r})/1440,"h:mm"),IF(ISTEXT(${r}),${r},"N/A"))`;
+  // M y O son duraciones: se muestran con su diferencia contra el máximo, "1:30 (+1:00)"
+  const LIM = { M: `'Datos'!$F$2`, O: `'Datos'!$H$2` };
+  const VAL = (c, r) => LIM[c] ? `IF(ISNUMBER(${r}),TEXT(${r}/1440,"h:mm")&" ("&IF(${r}>${LIM[c]},"+",IF(${r}<${LIM[c]},"-",""))&TEXT(ABS(${r}-${LIM[c]})/1440,"h:mm")&")",IF(ISTEXT(${r}),${r},"N/A"))` : HM(r);
   const tick = () => new Promise(r => setTimeout(r, 0));
 
   function box(rg) { rg.border('all', thin(C.LINE)); for (const e of ['left', 'top', 'bottom', 'right']) rg.border(e, thin(C.TEAL)); return rg; }
@@ -941,7 +944,7 @@
       }
     }
     const dFirst = 5, dLast = 4 + (lastRow - 5);
-    const hdrs = ['Desviación Llegada (min)', 'Tiempo preparación documental / charla (min)', 'Desviación Inicio Trabajo (min)', 'Tiempo Real de Preparación (min)', 'Retraso Excavadora (min)', 'Retraso Bloqueo (min)'];
+    const hdrs = ['Desviación Llegada (min)', 'Tiempo preparación documental / charla (min)', 'Desviación Inicio Trabajo (min)', 'Tiempo Real de Preparación (min)', 'Retraso Excavadora (min, + = atraso)', 'Retraso Bloqueo (min, + = atraso)'];
     hdrs.forEach((h, i) => { dt.cell(4, 12 + i).v = h; });
     dt.R('A4:Q4').font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ wrap: true, v: 'center', h: 'center' });
     dt.rowH[4] = 48;
@@ -987,8 +990,8 @@
         M: (G != null && E != null) ? xround((G - E) * 1440) : 'N/A',
         N: reing[r] ? 'Reingreso' : (I != null ? xround((I - P.ini) * 1440) : 'N/A'),
         O: (I != null && E != null) ? xround((I - E) * 1440) : 'N/A',
-        P: (G != null && H != null) ? xround((G - H) * 1440) : 'N/A',
-        Q: (G != null && F != null) ? xround((G - F) * 1440) : 'N/A'
+        P: (G != null && H != null) ? xround((H - G) * 1440) : 'N/A',
+        Q: (G != null && F != null) ? xround((F - G) * 1440) : 'N/A'
       };
       V[r] = v;
       const fm = {
@@ -996,8 +999,8 @@
         M: `IF(AND(ISNUMBER(G${r}),ISNUMBER(E${r})),ROUND((G${r}-E${r})*1440,0),"N/A")`,
         N: `IF($S${r}="Sí","Reingreso",IF(ISNUMBER(I${r}),ROUND((I${r}-$D$2)*1440,0),"N/A"))`,
         O: `IF(AND(ISNUMBER(I${r}),ISNUMBER(E${r})),ROUND((I${r}-E${r})*1440,0),"N/A")`,
-        P: `IF(AND(ISNUMBER(G${r}),ISNUMBER(H${r})),ROUND((G${r}-H${r})*1440,0),"N/A")`,
-        Q: `IF(AND(ISNUMBER(G${r}),ISNUMBER(F${r})),ROUND((G${r}-F${r})*1440,0),"N/A")`
+        P: `IF(AND(ISNUMBER(G${r}),ISNUMBER(H${r})),ROUND((H${r}-G${r})*1440,0),"N/A")`,
+        Q: `IF(AND(ISNUMBER(G${r}),ISNUMBER(F${r})),ROUND((F${r}-G${r})*1440,0),"N/A")`
       };
       ['L', 'M', 'N', 'O', 'P', 'Q'].forEach((L, i) => { const x = dt.cell(r, 12 + i); x.f = fm[L]; x.v = v[L]; });
     }
@@ -1007,7 +1010,7 @@
 
     // ================= ANÁLISIS =================
     an.view = { grid: false, zoom: 90 };
-    const aw = { A: 2, B: 22, C: 13, D: 19, E: 10, F: 10, G: 10, H: 10, I: 10, J: 3, K: 22, L: 13, M: 19, N: 12, O: 19, P: 14, Q: 14, R: 14, S: 2 };
+    const aw = { A: 2, B: 22, C: 13, D: 19, E: 13, F: 10, G: 13, H: 10, I: 10, J: 3, K: 22, L: 14, M: 19, N: 13, O: 19, P: 14, Q: 14, R: 14, S: 2 };
     for (const k in aw) an.setColWidth(X.colNum(k), W(aw[k]));
     for (let c = 21; c <= 26; c++) { an.setColWidth(c, W(8)); an.colStyle[c] = { font: { name: FONT, sz: 10, color: C.GRAY } }; an.hidden.add(c); }
 
@@ -1028,7 +1031,7 @@
       an.R(`B${rr}`).v1(+dk).numFmt('dddd dd-mm');
       an.R(`C${rr}`).formula(`COUNTIFS(${DB},B${rr},${DUP},"No")`);
       const map = { D: 'L', E: 'M', F: 'N', G: 'O', H: 'P', I: 'Q' };
-      for (const k in map) { const dc = map[k]; const rgx = `'Datos'!$${dc}$${dFirst}:$${dc}$${dLast}`; an.R(`${k}${rr}`).formula(`IFERROR(${HM(`ROUND(AVERAGEIFS(${rgx},${DB},$B${rr},${DUP},"No"),0)`)},"N/A")`); }
+      for (const k in map) { const dc = map[k]; const rgx = `'Datos'!$${dc}$${dFirst}:$${dc}$${dLast}`; an.R(`${k}${rr}`).formula(`IFERROR(${VAL(dc, `ROUND(AVERAGEIFS(${rgx},${DB},$B${rr},${DUP},"No"),0)`)},"N/A")`); }
       const NR = `'Datos'!$N$${dFirst}:$N$${dLast}`;
       an.R(`K${rr}`).formula(`IFERROR(COUNTIFS(${DB},$B${rr},${NR},"<=0",${DUP},"No")/C${rr},0)`).numFmt('0%');
       rr++;
@@ -1039,7 +1042,7 @@
     box(an.R(`B${r0 + 1}:K${vEnd}`));
     an.R(`K${r0 + 2}:K${vEnd}`).cfDataBar(C.GREEN, 0, 1);
     an.R(`B${r0 + 2}:K${vEnd}`).rowHeight(20);
-    an.R(`B${vEnd + 1}`).v1('Promedios del día en H:min. Signos como en la planilla: en L y N (−) es anticipado; en P y Q (−) es espera por excavadora / bloqueo.').font({ i: true, color: C.GRAY, sz: 9 });
+    an.R(`B${vEnd + 1}`).v1('Promedios del día en H:min. En todos los indicadores (+) es retraso y (−) es tiempo ganado; en M y O el paréntesis compara con el máximo de 30 min.').font({ i: true, color: C.GRAY, sz: 9 });
 
     // ---- Bloques por día ----
     let row = vEnd + 4;
@@ -1088,7 +1091,7 @@
           const r2 = first + k; const src = ordRows[k];
           an.R(`${cN}${r2}`).formula(`'Datos'!$D$${src}&IF('Datos'!$S$${src}="Sí"," (2)","")`);
           an.R(`${hV}${r2}`).formula(`'Datos'!$${indi.c}$${src}`);
-          an.R(`${colHM}${r2}`).formula(HM(`${hV}${r2}`));
+          an.R(`${colHM}${r2}`).formula(VAL(indi.c, `${hV}${r2}`));
           const fv = indi.fav.replace('{v}', `${hV}${r2}`);
           an.R(`${cE}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},"${indi.ok}","${indi.bad}"),IF(${hV}${r2}="Reingreso","— Reingreso","— No aplica"))`);
           an.R(`${hF}${r2}`).formula(`IF(ISNUMBER(${hV}${r2}),IF(${fv},ABS(${hV}${r2}),NA()),NA())`);
@@ -1114,7 +1117,7 @@
         const st = p + n + 4;
         const VR = `$${hV}$${first}:$${hV}$${last}`;
         an.R(`${cN}${st}`).v1('Promedio');
-        an.R(`${colHM}${st}`).formula(`IFERROR(${HM(`ROUND(AVERAGE(${VR}),0)`)},"N/A")`);
+        an.R(`${colHM}${st}`).formula(`IFERROR(${VAL(indi.c, `ROUND(AVERAGE(${VR}),0)`)},"N/A")`);
         const avgX = `ROUND(AVERAGE(${VR}),0)`; const fvA = indi.fav.replace('{v}', avgX);
         an.R(`${cE}${st}`).formula(`IF(COUNT(${VR})=0,"",IF(${fvA},"${indi.ok}","${indi.bad}"))`)
           .cfBeginsWith([{ text: '✔', dxf: { color: C.GREEN } }, { text: '✖', dxf: { color: C.RED } }]);
@@ -1133,7 +1136,7 @@
         an.R(`${cN}${st + 2}`).v1('Mayor desvío');
         const mx = `${indi.worst}(${VR})`;
         an.R(`${c2}${st + 2}:${cE}${st + 2}`).merge();
-        an.R(`${c2}${st + 2}`).formula(`IF(COUNT(${VR})=0,"N/A",IF(COUNTIF(${VR},${crit})=COUNT(${VR}),"Todas en meta ✔",INDEX($${cN}$${first}:$${cN}$${last},MATCH(${mx},${VR},0))&"  ("&${HM(mx)}&")"))`);
+        an.R(`${c2}${st + 2}`).formula(`IF(COUNT(${VR})=0,"N/A",IF(COUNTIF(${VR},${crit})=COUNT(${VR}),"Todas en meta ✔",INDEX($${cN}$${first}:$${cN}$${last},MATCH(${mx},${VR},0))&"  ("&${LIM[indi.c] ? `TEXT(${mx}/1440,"h:mm")&", +"&TEXT(ABS(${mx}-${LIM[indi.c]})/1440,"h:mm")` : HM(mx)}&")"))`);
         const stR = an.R(`${cN}${st}:${cE}${st + 2}`);
         stR.font({ b: true }); an.R(`${c2}${st}:${cE}${st + 2}`).align({ h: 'center' });
         box(stR); stR.border('top', { style: 'medium', color: C.TEAL });
@@ -1147,7 +1150,7 @@
         an.R(`E${sr}`).formula(`IF(${cE}${st + 1}="","N/A",${cE}${st + 1})`).numFmt('0%');
         an.R(`F${sr}:I${sr}`).merge(); an.R(`F${sr}`).formula(`${c2}${st + 2}`);
         let extra = '';
-        if (indi.c === 'P' || indi.c === 'Q') extra = `&IF(COUNTIF(${VR},"<0")>0," · retraso total "&TEXT(-SUMIF(${VR},"<0")/1440,"h:mm"),"")`;
+        if (indi.c === 'P' || indi.c === 'Q') extra = `&IF(COUNTIF(${VR},">0")>0," · retraso total "&TEXT(SUMIF(${VR},">0")/1440,"h:mm"),"")`;
         an.R(`J${sr}`).formula(`IF(COUNT(${VR})=0,"No aplica este día (sin registros)",COUNTIF(${VR},${crit})&" de "&COUNT(${VR})&${indi.lec}${extra})`);
         an.R(`A${th}:A${th + n}`).rowHeight(18);
         chartJobs.push({ top: th, first, last, L: chL, R: chR, cN, hV, hF, hB, c: indi.c, n, nNum, lgOk: indi.lgOk, lgBad: indi.lgBad, meta: indi.c === 'M' ? P.maxDoc : indi.c === 'O' ? P.maxPrep : null, vals: ordRows.map(r => V[r][indi.c]), names: ordRows.map(r => txt(r, 4) + (reing[r] ? ' (2)' : '')), fav: ordRows.map(r => isNum(V[r][indi.c]) ? indi.favJs(V[r][indi.c], P) : null) });
@@ -1236,7 +1239,7 @@
     const dayLbl = {}; for (const dk of dkeys) { const d = oaDate(+dk); dayLbl[dk] = DAB[d.getUTCDay()] + ' ' + d.getUTCDate(); }
     const cDay0 = 3, cDayN = 2 + nDays, cSem = 3 + nDays, cCh0 = 4 + nDays, cChN = cCh0 + 5, cEnd = cChN;
     const stCol0 = cEnd + 3, hpCol0 = stCol0 + nDays + 2;
-    const wsW = { 1: 2, 2: 22 }; for (let j = cDay0; j <= cSem; j++) wsW[j] = 10; for (let j = cCh0; j <= cChN; j++) wsW[j] = 11;
+    const wsW = { 1: 2, 2: 22 }; for (let j = cDay0; j <= cSem; j++) wsW[j] = 12; for (let j = cCh0; j <= cChN; j++) wsW[j] = 11;
     for (const c in wsW) ws.setColWidth(+c, W(wsW[c]));
     for (let c = stCol0; c <= hpCol0 + nDays + 3; c++) { ws.setColWidth(c, 0); ws.hidden.add(c); }
     const LD = CL(cDayN), LS = CL(cSem), LE = CL(cEnd);
@@ -1256,12 +1259,14 @@
     ws.R('B1').v1('RESUMEN SEMANAL POR INDICADOR').font({ sz: 20, b: true, color: C.DEEP }); ws.rowH[1] = 34;
     const dd1 = oaDate(+dkeys[0]), dd2 = oaDate(+dkeys[nDays - 1]);
     ws.R('B2').v1(`Semana del ${pad2(dd1.getUTCDate())}-${pad2(dd1.getUTCMonth() + 1)} al ${pad2(dd2.getUTCDate())}-${pad2(dd2.getUTCMonth() + 1)}-${dd2.getUTCFullYear()} · cada letra con sus días lado a lado · tablas en H:min, gráficos con el promedio del día en minutos (lo favorable siempre arriba).`).font({ color: C.GRAY });
-    // ---- cuadro rápido ----
-    ws.R('B4').v1('CUMPLIMIENTO POR DÍA · % EN META').font({ b: true, color: C.TEAL, sz: 11 }); ws.rowH[4] = 16.5;
-    ws.R('B5').v1('Indicador'); dkeys.forEach((dk, j) => ws.cell(5, cDay0 + j).v = dayLbl[dk]); ws.cell(5, cSem).v = 'Semana';
-    ws.R(`B5:${LS}5`).font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ h: 'center' }); ws.rowH[5] = 22;
+    // ---- cuadro rápido (va al final de la hoja, bajo el último bloque) ----
+    const quickTable = q0 => {
+    const h = q0 + 1, d1 = q0 + 2, d6 = q0 + 7;
+    ws.R(`B${q0}`).v1('CUMPLIMIENTO POR DÍA · % EN META').font({ b: true, color: C.TEAL, sz: 11 }); ws.rowH[q0] = 16.5;
+    ws.R(`B${h}`).v1('Indicador'); dkeys.forEach((dk, j) => ws.cell(h, cDay0 + j).v = dayLbl[dk]); ws.cell(h, cSem).v = 'Semana';
+    ws.R(`B${h}:${LS}${h}`).font({ b: true, color: C.WHITE }).fill(C.DEEP).align({ h: 'center' }); ws.rowH[h] = 22;
     INDDEF.forEach((indi, ii) => {
-      const qr = 6 + ii; const rngC = `'Datos'!$${indi.c}$${dFirst}:$${indi.c}$${dLast}`;
+      const qr = d1 + ii; const rngC = `'Datos'!$${indi.c}$${dFirst}:$${indi.c}$${dLast}`;
       ws.cell(qr, 2).v = indi.s;
       for (let j = 0; j <= nDays; j++) {
         const dcrit = j < nDays ? `${DB},${dkeys[j]},` : '';
@@ -1269,14 +1274,15 @@
         const x = ws.cell(qr, cDay0 + j); x.f = `IF(${num}=0,"N/A",${okc}/${num})`;
       }
     });
-    ws.R(`C6:${LS}11`).numFmt('0%').align({ h: 'center' });
-    ws.R('B6:B11').font({ b: true }).align({ indent: 1 }); ws.R(`${LS}6:${LS}11`).font({ b: true });
-    for (let q = 6; q <= 11; q++) ws.rowH[q] = 21;
-    box(ws.R(`B5:${LS}11`));
-    ws.cf.push({ sqref: `C6:${LS}11`, rules: [{ type: 'colorScale', points: [{ v: 0, color: 'F4C7C0' }, { v: 0.5, color: 'FFE6A0' }, { v: 1, color: 'BEE4C8' }] }] });
-    ws.R('B12').v1('Verde = todas en meta · amarillo = la mitad · rojo = ninguna. N/A = sin registros ese día.').font({ i: true, color: C.GRAY, sz: 9 });
+    ws.R(`C${d1}:${LS}${d6}`).numFmt('0%').align({ h: 'center' });
+    ws.R(`B${d1}:B${d6}`).font({ b: true }).align({ indent: 1 }); ws.R(`${LS}${d1}:${LS}${d6}`).font({ b: true });
+    for (let q = d1; q <= d6; q++) ws.rowH[q] = 21;
+    box(ws.R(`B${h}:${LS}${d6}`));
+    ws.cf.push({ sqref: `C${d1}:${LS}${d6}`, rules: [{ type: 'colorScale', points: [{ v: 0, color: 'F4C7C0' }, { v: 0.5, color: 'FFE6A0' }, { v: 1, color: 'BEE4C8' }] }] });
+    ws.R(`B${d6 + 1}`).v1('Verde = todas en meta · amarillo = la mitad · rojo = ninguna. N/A = sin registros ese día.').font({ i: true, color: C.GRAY, sz: 9 });
+    };
     // ---- un bloque por letra ----
-    let wrow = 15; const wJobs = [];
+    let wrow = 4; const wJobs = [];
     INDDEF.forEach((indi, ii) => {
       const c = indi.c; const rngC = `'Datos'!$${c}$${dFirst}:$${c}$${dLast}`;
       ws.R(`B${wrow}:${LE}${wrow}`).merge().v1(indi.t).font({ b: true, sz: 12, color: C.DEEP }).fill(C.SOFT).align({ indent: 1 }).border('left', { style: 'thick', color: C.TEAL });
@@ -1292,7 +1298,7 @@
           const rk = cellMap.get(key + '|' + dk);
           if (rk != null) {
             const ref = `'Datos'!$${c}$${rk}`;
-            cell.f = HM(ref);
+            cell.f = VAL(c, ref);
             if (keyBase[key] !== key && (c === 'L' || c === 'N')) { cell.st.font = Object.assign({}, cell.st.font, { color: C.GRAY, i: true }); }
             stc.f = `IF(ISNUMBER(${ref}),IF(${indi.fav.replace('{v}', ref)},1,2),0)`;
           } else { cell.v = '—'; cell.st.font = Object.assign({}, cell.st.font, { color: C.LINE }); stc.v = 0; }
@@ -1305,7 +1311,7 @@
       dkeys.forEach((dk, j) => {
         const hA = CL(hpCol0 + j) + whr;
         ws.cell(whr, hpCol0 + j).f = `IFERROR(ROUND(AVERAGEIFS(${rngC},${DB},${dk},${DUP},"No"),0),NA())`;
-        ws.cell(pr, cDay0 + j).f = HM(hA);
+        ws.cell(pr, cDay0 + j).f = VAL(c, hA);
         ws.cell(pr, stCol0 + j).f = `IF(ISNUMBER(${hA}),IF(${indi.fav.replace('{v}', hA)},1,2),0)`;
         const num = `COUNTIFS(${DB},${dk},${rngC},">=-99999",${DUP},"No")`, okc = `COUNTIFS(${DB},${dk},${rngC},${indi.crit},${DUP},"No")`;
         ws.cell(pc, cDay0 + j).f = `IF(${num}=0,"N/A",${okc}/${num})`;
@@ -1325,6 +1331,7 @@
       wJobs.push({ indi, top: whr, bottom: blockEnd, lect: blockEnd + 1, hp: whr, avgs });
       wrow = blockEnd + 4;
     });
+    quickTable(wrow);
     // ---- lectura y gráfico de línea ----
     const SW = `'Resumen semanal'!`;
     ws.anchors = [];
@@ -1367,7 +1374,7 @@
       const span = Math.max(hi - lo, 20); const pad = Math.ceil(span * 0.35 / 5) * 5;
       let stp = 5; for (const cand of [5, 10, 15, 20, 30, 60, 120]) { if ((span + 2 * pad) / cand <= 8 && meta % cand === 0) { stp = cand; break; } }
       const vMin = Math.floor((lo - pad) / stp) * stp, vMax = Math.ceil((hi + pad) / stp) * stp;
-      const lowGood = c !== 'P' && c !== 'Q';
+      const lowGood = true; // en todos los indicadores menos es mejor
       const zGood = lowGood ? vMin : vMax, zBad = lowGood ? vMax : vMin;
       for (let j = 0; j < nDays; j++) { ws.cell(wj.hp + 1, hpCol0 + j).v = zGood; ws.cell(wj.hp + 2, hpCol0 + j).v = zBad; }
       const hpL = CL(hpCol0), hpR = CL(hpCol0 + nDays - 1);
